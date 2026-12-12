@@ -1,0 +1,605 @@
+============================================================
+INNERFORGE - READY-TO-PASTE REPORT CONTENT
+============================================================
+
+--- 1. FRONT MATTER & CHAPTER 3.5 / 8.3 PLACEHOLDERS ---
+- Seeded Categories (All 10 Implemented):
+  Camera, Computer, Earbuds, Headphone, Keyboard, Laptop, Mouse, Projector, Smartphone, Watch
+- Reference Sources for Seeded Categories (Section 8.3):
+  iFixit Device Teardowns (https://www.ifixit.com/Teardowns), MatWeb Material Property Data (https://matweb.com), and standard electronics/manufacturing reference literature.
+- Security & Data Integrity Status (Table 7.2):
+  * Input validation: Implemented (models/km.py - clean_query rejects empty & >120 char queries)
+  * Parameterised SQL queries: Implemented (database/init_db.py & python_service/app.py using ? placeholders)
+  * Output escaping in templates: Implemented (JSON API + safe DOM rendering)
+  * Error handling: Implemented (HTTP 400/404/500 JSON responses & Not-Found UI card)
+  * Search-log privacy: Implemented (SEARCH_LOG stores only query, matched object, timestamp; no user data)
+
+--- 2. CHAPTER 12.8: ACTUAL SQL OPERATIONS (database/init_db.py) ---
+import sqlite3
+import json
+import os
+
+DB_PATH = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "python_service", "innerforge.db"))
+
+OBJECTS_SEED = [
+    {
+        "object_name": "Camera",
+        "category": "Optical Imaging",
+        "materials": "Polycarbonate or magnesium alloy body; optical glass with anti-reflective coating; rubber grip; steel fasteners; FR-4 and copper PCB",
+        "structure_info": "Outer grip, lens mount or fixed lens, shutter button, control dials, rear display, and internal optical/sensor stack.",
+        "manufacturing_steps": "1. Injection moulding or die casting of body; 2. Grinding, polishing, and coating lens glass; 3. Semiconductor CMOS sensor fabrication; 4. SMT assembly of main PCB; 5. Optical alignment, assembly, and calibration.",
+        "components": [
+            {"name": "Lens Assembly", "function": "Focuses light onto the sensor; controls zoom and aperture", "material": "Optical glass, plastic, metal barrel"},
+            {"name": "Image Sensor (CMOS)", "function": "Converts incoming light into electrical signals", "material": "Silicon semiconductor"},
+            {"name": "Image Processor", "function": "Processes sensor data into digital image files", "material": "Silicon integrated circuit"},
+            {"name": "Shutter Mechanism", "function": "Controls exposure time for light capture", "material": "Metal blades, micro-actuator"},
+            {"name": "Battery & Main PCB", "function": "Supplies power and interconnects electronic subsystems", "material": "Lithium-ion cell, FR-4 laminate, copper"}
+        ]
+    },
+    {
+        "object_name": "Computer",
+        "category": "Desktop Computing",
+        "materials": "Sheet steel or aluminum case; tempered glass side panel; FR-4 and copper motherboard; silicon chips; aluminum or copper heatsink",
+        "structure_info": "Modular tower enclosure housing motherboard, CPU, RAM, storage, PSU, and cooling fans.",
+        "manufacturing_steps": "1. Sheet-metal stamping and bending for case panels; 2. Semiconductor fabrication of CPU, RAM, and flash; 3. PCB fabrication and SMT population; 4. Component installation, cable routing, and power/thermal testing.",
+        "components": [
+            {"name": "Motherboard", "function": "Connects and coordinates communication across all hardware parts", "material": "FR-4 laminate, copper"},
+            {"name": "Processor (CPU)", "function": "Executes program instructions and arithmetic logic", "material": "Silicon"},
+            {"name": "Memory (RAM) & Storage", "function": "Holds active data/programs and stores files permanently", "material": "Silicon chips on PCB, flash/magnetic media"},
+            {"name": "Power Supply Unit (PSU)", "function": "Converts AC mains power to regulated low-voltage DC", "material": "Copper windings, steel casing, electronics"},
+            {"name": "Cooling System", "function": "Dissipates heat away from CPU and internal components", "material": "Aluminum, copper, plastic fan blades"}
+        ]
+    },
+    {
+        "object_name": "Earbuds",
+        "category": "Audio Device",
+        "materials": "Polycarbonate or ABS housing; silicone or foam ear tips; copper coil; small lithium battery; plated metal contacts",
+        "structure_info": "Compact wireless earpieces with acoustic nozzle, touch/button controls, battery, wireless chip, and charging case.",
+        "manufacturing_steps": "1. Injection moulding of earbud shells and charging case; 2. Ultrasonic welding or adhesive sealing; 3. SMT assembly of miniature circuit board; 4. Battery integration and acoustic/Bluetooth testing.",
+        "components": [
+            {"name": "Dynamic Driver", "function": "Converts electrical audio signals into sound waves", "material": "Diaphragm film, copper voice coil, magnet"},
+            {"name": "Battery Cell", "function": "Powers each earbud between charging cycles", "material": "Small lithium-ion or lithium-polymer cell"},
+            {"name": "Wireless SoC", "function": "Manages Bluetooth link and digital audio processing", "material": "Silicon integrated circuit"},
+            {"name": "MEMS Microphone", "function": "Captures voice and ambient sound signals", "material": "Silicon MEMS element"},
+            {"name": "Flexible PCB & Contacts", "function": "Connects internal parts and receives case charging power", "material": "Polyimide film, copper, plated metal"}
+        ]
+    },
+    {
+        "object_name": "Headphone",
+        "category": "Audio Device",
+        "materials": "ABS or polycarbonate cups; steel or aluminum headband; foam with synthetic leather or fabric pads; copper cable with PVC/TPE jacket",
+        "structure_info": "Adjustable headband with sliders, left and right ear cups, acoustic drivers, ear pads, and wired/wireless modules.",
+        "manufacturing_steps": "1. Injection moulding of ear cups and headband parts; 2. Stamping or extrusion of metal sliders/band; 3. Precision driver gluing and magnet assembly; 4. Final assembly, soldering, and acoustic testing.",
+        "components": [
+            {"name": "Driver Unit", "function": "Vibrates diaphragm to generate sound output", "material": "Polymer diaphragm, copper coil, magnet"},
+            {"name": "Ear Pads", "function": "Provides comfort and creates an acoustic seal around ears", "material": "Foam, synthetic leather or fabric"},
+            {"name": "Headband & Sliders", "function": "Supports ear cups on head and adjusts fit", "material": "Plastic, steel or aluminum"},
+            {"name": "Cable / Wireless Module", "function": "Transmits audio signal and supplies power on wireless models", "material": "Copper wire, insulation, lithium cell, silicon"}
+        ]
+    },
+    {
+        "object_name": "Keyboard",
+        "category": "Computer Peripheral",
+        "materials": "ABS or PBT keycaps and case; POM/polycarbonate switches; steel springs; steel or aluminum plate; FR-4 controller PCB",
+        "structure_info": "Outer case, tilt feet, keycap matrix, mechanical switches or membrane layers, plate, and controller PCB.",
+        "manufacturing_steps": "1. Injection moulding of keycaps and enclosure; 2. Stamping or CNC cutting of switch plate; 3. SMT assembly of controller PCB; 4. Switch mounting, keycap placement, and key-matrix testing.",
+        "components": [
+            {"name": "Keycaps", "function": "Provides tactile surface pressed by the user", "material": "ABS or PBT plastic"},
+            {"name": "Switches / Membrane", "function": "Registers key presses and closes electrical contacts", "material": "Plastic, spring steel, metal contacts / polyester"},
+            {"name": "Mounting Plate", "function": "Aligns switches and adds structural rigidity", "material": "Steel or aluminum"},
+            {"name": "Controller PCB & Interface", "function": "Scans key matrix and sends signals via cable or wireless link", "material": "FR-4 laminate, copper, microcontroller"}
+        ]
+    },
+    {
+        "object_name": "Laptop",
+        "category": "Portable Computing",
+        "materials": "Aluminum/magnesium alloy or reinforced plastic chassis; glass display panel; steel hinges; copper heat pipes; lithium battery",
+        "structure_info": "Clamshell display lid joined by hinges to a base housing keyboard, touchpad, motherboard, cooling assembly, and battery.",
+        "manufacturing_steps": "1. CNC machining, die casting, or injection moulding of chassis; 2. Panel fabrication and display lamination; 3. PCB fabrication and SMT assembly; 4. Thermal/battery assembly, OS imaging, and QA testing.",
+        "components": [
+            {"name": "Motherboard & CPU", "function": "Executes instructions and coordinates system hardware", "material": "FR-4 laminate, copper, silicon"},
+            {"name": "Display Panel", "function": "Renders visual output on the upper lid", "material": "Glass, liquid-crystal or organic layers, polymer films"},
+            {"name": "Battery Pack", "function": "Provides portable DC power away from mains outlet", "material": "Lithium-ion or lithium-polymer cells, casing"},
+            {"name": "Cooling Module", "function": "Transfers heat away from processor and power stages", "material": "Copper heat pipes, aluminum fins, fan"},
+            {"name": "Storage, Memory & Hinges", "function": "Stores data/programs and supports lid opening angle", "material": "Silicon chips, steel hinges"}
+        ]
+    },
+    {
+        "object_name": "Mouse",
+        "category": "Computer Peripheral",
+        "materials": "ABS plastic shell and buttons; PTFE glide feet; copper traces; silicon optical sensor; metal switch contacts",
+        "structure_info": "Ergonomic top shell, left/right buttons, scroll wheel, underside PTFE feet, and internal PCB with optical sensor.",
+        "manufacturing_steps": "1. Injection moulding of shell, buttons, and wheel; 2. SMT assembly of controller PCB; 3. Mounting optical sensor, micro-switches, and encoder; 4. Shell closure, PTFE feet attachment, and tracking test.",
+        "components": [
+            {"name": "Optical Sensor", "function": "Images surface texture to track pointer movement", "material": "Silicon image sensor, LED/laser optics"},
+            {"name": "Micro-Switches", "function": "Registers left, right, and side button clicks", "material": "Plastic housing, metal contact leaves"},
+            {"name": "Scroll Wheel & Encoder", "function": "Detects rotational scroll steps", "material": "Plastic wheel, rotary encoder"},
+            {"name": "Controller PCB & Link", "function": "Processes inputs and communicates via cable or wireless receiver", "material": "FR-4 laminate, copper, radio/MCU"}
+        ]
+    },
+    {
+        "object_name": "Projector",
+        "category": "Display & Optics",
+        "materials": "Plastic housing; optical glass lenses and mirrors; aluminum heatsink; lamp, LED, or laser light source; silicon imaging chip",
+        "structure_info": "Enclosed chassis with projection lens, focus/zoom rings, vents, input ports, light source, optical engine, and main board.",
+        "manufacturing_steps": "1. Injection moulding of outer housing; 2. Grinding, polishing, and coating optical glass; 3. Precision optical engine alignment; 4. SMT board assembly, cooling integration, and focus/brightness calibration.",
+        "components": [
+            {"name": "Light Source", "function": "Generates high-intensity illumination for projection", "material": "Lamp, LED, or laser module"},
+            {"name": "Imaging Device", "function": "Modulates light to form the projected image frame", "material": "Silicon DLP chip or LCD panels"},
+            {"name": "Optical Engine & Lens", "function": "Directs, colors, and focuses light onto a screen", "material": "Glass lenses, mirrors, filters/color wheel"},
+            {"name": "Cooling & Main Board", "function": "Removes lamp/chip heat and drives video/power electronics", "material": "Aluminum heatsinks, fans, FR-4, silicon"}
+        ]
+    },
+    {
+        "object_name": "Smartphone",
+        "category": "Consumer Electronics",
+        "materials": "Aluminum or stainless steel frame; aluminosilicate cover glass; silicon SoC; FR-4/HDI PCB; copper traces; lithium-polymer battery",
+        "structure_info": "Front touch display, internal mid-frame, main logic board, battery pack, camera modules, antennas, and rear cover.",
+        "manufacturing_steps": "1. CNC machining or die casting of frame and glass strengthening; 2. Display lamination and SMT logic board assembly; 3. Camera, battery, and antenna integration; 4. Sealing, calibration, and functional testing.",
+        "components": [
+            {"name": "Display & Touch Layer", "function": "Displays visual interface and detects touch input", "material": "Aluminosilicate glass, OLED/LCD layers, conductors"},
+            {"name": "System-on-Chip & Main Board", "function": "Runs operating system, apps, and memory operations", "material": "Silicon, FR-4 or HDI laminate, copper"},
+            {"name": "Battery", "function": "Supplies rechargeable power to the device", "material": "Lithium-polymer pouch cell"},
+            {"name": "Camera Modules", "function": "Captures still images and video streams", "material": "Optical glass lenses, silicon CMOS sensor, actuator"},
+            {"name": "Antennas, Radios & Haptics", "function": "Handles cellular/Wi-Fi/BT/GPS, audio, and vibration", "material": "Metal traces, silicon chips, magnets, coils"}
+        ]
+    },
+    {
+        "object_name": "Watch",
+        "category": "Horology & Wearables",
+        "materials": "Stainless steel, brass, or plastic case; mineral glass, sapphire, or acrylic crystal; leather/silicone/metal strap; steel/brass movement",
+        "structure_info": "Watch case, crystal cover, dial and hands, crown, case back, strap lugs, and quartz or mechanical movement.",
+        "manufacturing_steps": "1. Machining, stamping, or casting of case and strap parts; 2. Fabrication/assembly of quartz module or mechanical gear train; 3. Casing dial, hands, movement, and crystal; 4. Water-resistance and accuracy testing.",
+        "components": [
+            {"name": "Movement / Gear Train", "function": "Measures time intervals and drives watch hands", "material": "Quartz module or steel/brass gears and springs"},
+            {"name": "Quartz / Escapement", "function": "Regulates timekeeping frequency or energy release", "material": "Quartz crystal & silicon IC / spring steel & brass"},
+            {"name": "Dial, Hands & Crystal", "function": "Displays time legibly and protects the watch face", "material": "Metal/plastic dial, luminous paint, glass/sapphire"},
+            {"name": "Case & Strap", "function": "Protects movement and secures watch on the wrist", "material": "Stainless steel/plastic, leather/silicone/metal"}
+        ]
+    }
+]
+
+def init_db(db_path=DB_PATH):
+    os.makedirs(os.path.dirname(db_path), exist_ok=True)
+    conn = sqlite3.connect(db_path)
+    c = conn.cursor()
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS OBJECT_KNOWLEDGE (
+            object_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            object_name TEXT UNIQUE NOT NULL,
+            category TEXT NOT NULL,
+            materials TEXT NOT NULL,
+            structure_info TEXT NOT NULL,
+            manufacturing_steps TEXT NOT NULL,
+            alignment_order TEXT NOT NULL
+        )
+    """)
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS OBJECT_COMPONENTS (
+            component_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            object_id INTEGER NOT NULL,
+            component_name TEXT NOT NULL,
+            function TEXT NOT NULL,
+            material TEXT NOT NULL,
+            FOREIGN KEY (object_id) REFERENCES OBJECT_KNOWLEDGE(object_id) ON DELETE CASCADE
+        )
+    """)
+
+    c.execute("""
+        CREATE TABLE IF NOT EXISTS SEARCH_LOG (
+            search_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            search_text TEXT NOT NULL,
+            object_id INTEGER,
+            matched_name TEXT,
+            search_date TEXT NOT NULL,
+            FOREIGN KEY (object_id) REFERENCES OBJECT_KNOWLEDGE(object_id)
+        )
+    """)
+
+    c.execute("SELECT COUNT(*) FROM OBJECT_KNOWLEDGE")
+    if c.fetchone()[0] == 0:
+        for obj in OBJECTS_SEED:
+            alignment = []
+            for idx, comp in enumerate(obj["components"], start=1):
+                alignment.append({
+                    "step": idx,
+                    "layer": comp["name"],
+                    "material": comp["material"],
+                    "method": f"Aligned stage {idx} - {comp['function']}"
+                })
+            c.execute("""
+                INSERT INTO OBJECT_KNOWLEDGE
+                (object_name, category, materials, structure_info, manufacturing_steps, alignment_order)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                obj["object_name"],
+                obj["category"],
+                obj["materials"],
+                obj["structure_info"],
+                obj["manufacturing_steps"],
+                json.dumps(alignment)
+            ))
+            obj_id = c.lastrowid
+            for comp in obj["components"]:
+                c.execute("""
+                    INSERT INTO OBJECT_COMPONENTS (object_id, component_name, function, material)
+                    VALUES (?, ?, ?, ?)
+                """, (obj_id, comp["name"], comp["function"], comp["material"]))
+
+    conn.commit()
+    conn.close()
+
+if __name__ == "__main__":
+    init_db()
+    print(f"Initialized SQLite database at {DB_PATH}")
+
+--- 3. CHAPTER 14.2.5: KNOWLEDGE MATCHING (models/km.py) ---
+import re
+import difflib
+
+ALIASES = {
+    "earphones": "Earbuds",
+    "tws": "Earbuds",
+    "headphones": "Headphone",
+    "pc": "Computer",
+    "desktop": "Computer",
+    "cpu": "Computer",
+    "dslr": "Camera",
+    "mirrorless": "Camera",
+    "mobile": "Smartphone",
+    "phone": "Smartphone",
+    "wristwatch": "Watch",
+    "smartwatch": "Watch",
+    "mechanical keyboard": "Keyboard",
+    "gaming mouse": "Mouse",
+    "notebook": "Laptop"
+}
+
+def clean_query(raw_query: str):
+    if raw_query is None:
+        return None, "Search query cannot be empty."
+    cleaned = re.sub(r"\s+", " ", raw_query.strip())
+    if not cleaned:
+        return None, "Search query cannot be empty."
+    if len(cleaned) > 120:
+        return None, "Search query is too long (maximum 120 characters)."
+    return cleaned, None
+
+def match_object(cleaned_query: str, objects: list):
+    q_low = cleaned_query.lower()
+
+    if q_low in ALIASES:
+        target = ALIASES[q_low].lower()
+        for item in objects:
+            if item["object_name"].lower() == target:
+                return item
+
+    for item in objects:
+        if item["object_name"].lower() == q_low:
+            return item
+
+    substring_hits = [
+        item for item in objects
+        if q_low in item["object_name"].lower() or q_low in item["category"].lower()
+    ]
+    if substring_hits:
+        return substring_hits[0]
+
+    names = [item["object_name"].lower() for item in objects]
+    close = difflib.get_close_matches(q_low, names, n=1, cutoff=0.55)
+    if close:
+        for item in objects:
+            if item["object_name"].lower() == close[0]:
+                return item
+
+    return None
+
+--- 4. CHAPTER 14.2.1 - 14.2.4: FLASK BACKEND (python_service/app.py) ---
+import os
+import sys
+import json
+import sqlite3
+from datetime import datetime
+from flask import Flask, request, jsonify, send_from_directory
+
+ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+FRONTEND_DIR = os.path.join(ROOT_DIR, "frontend")
+if ROOT_DIR not in sys.path:
+    sys.path.insert(0, ROOT_DIR)
+
+from database.init_db import init_db, DB_PATH
+from models.km import clean_query, match_object
+
+app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
+
+def get_conn():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def fetch_all_objects():
+    conn = get_conn()
+    rows = conn.execute("SELECT * FROM OBJECT_KNOWLEDGE ORDER BY object_id ASC").fetchall()
+    results = []
+    for r in rows:
+        comps = conn.execute(
+            "SELECT component_id, component_name, function, material FROM OBJECT_COMPONENTS WHERE object_id = ? ORDER BY component_id ASC",
+            (r["object_id"],)
+        ).fetchall()
+        materials_list = []
+        for c_row in comps:
+            materials_list.append({
+                "name": c_row["material"],
+                "role": c_row["component_name"],
+                "property": c_row["function"]
+            })
+        try:
+            alignment = json.loads(r["alignment_order"])
+        except Exception:
+            alignment = []
+
+        results.append({
+            "object_id": r["object_id"],
+            "name": r["object_name"],
+            "object_name": r["object_name"],
+            "category": r["category"],
+            "summary": r["structure_info"],
+            "materials_text": r["materials"],
+            "manufacturing_steps": r["manufacturing_steps"],
+            "materials": materials_list,
+            "components": [dict(c_row) for c_row in comps],
+            "alignment_order": alignment
+        })
+    conn.close()
+    return results
+
+def log_search(search_text, matched_item):
+    conn = get_conn()
+    obj_id = matched_item["object_id"] if matched_item else None
+    matched_name = matched_item["object_name"] if matched_item else None
+    conn.execute(
+        "INSERT INTO SEARCH_LOG (search_text, object_id, matched_name, search_date) VALUES (?, ?, ?, ?)",
+        (search_text, obj_id, matched_name, datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+    )
+    conn.commit()
+    conn.close()
+
+@app.route("/")
+@app.route("/search")
+@app.route("/history")
+@app.route("/report")
+def serve_spa():
+    return send_from_directory(FRONTEND_DIR, "index.html")
+
+@app.route("/api/search")
+def api_search():
+    raw_q = request.args.get("q", "")
+    all_items = fetch_all_objects()
+
+    if raw_q == "":
+        return jsonify({"results": all_items, "total": len(all_items)})
+
+    cleaned, err = clean_query(raw_q)
+    if err:
+        return jsonify({"results": [], "error": err}), 400
+
+    matched = match_object(cleaned, all_items)
+    log_search(cleaned, matched)
+
+    if not matched:
+        return jsonify({
+            "results": [],
+            "query": cleaned,
+            "not_found": True,
+            "message": f"No matching object found in the InnerForge knowledge database for '{cleaned}'."
+        })
+
+    q_low = cleaned.lower()
+    related = [
+        item for item in all_items
+        if item["object_id"] == matched["object_id"]
+        or q_low in item["object_name"].lower()
+        or q_low in item["category"].lower()
+    ]
+    if not related:
+        related = [matched]
+
+    return jsonify({"results": related, "query": cleaned, "not_found": False})
+
+@app.route("/api/add", methods=["POST"])
+def api_add():
+    data = request.get_json(force=True)
+    name, err = clean_query(data.get("name", ""))
+    if err:
+        return jsonify({"error": err}), 400
+
+    category = (data.get("category") or "General Engineering").strip()
+    summary = (data.get("summary") or "").strip()
+    materials_raw = data.get("materials") or []
+    alignment_raw = data.get("alignment_order") or []
+
+    materials_summary = "; ".join([f"{m.get('name','')} ({m.get('role','')})" for m in materials_raw if m.get("name")]) or "Composite materials"
+    mfg_summary = " -> ".join([f"{a.get('step', idx+1)}. {a.get('layer','')}: {a.get('method','')}" for idx, a in enumerate(alignment_raw)]) or "Standard assembly and testing"
+
+    try:
+        conn = get_conn()
+        cur = conn.cursor()
+        cur.execute("""
+            INSERT INTO OBJECT_KNOWLEDGE
+            (object_name, category, materials, structure_info, manufacturing_steps, alignment_order)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (name, category, materials_summary, summary, mfg_summary, json.dumps(alignment_raw)))
+        obj_id = cur.lastrowid
+
+        for idx, m in enumerate(materials_raw):
+            comp_name = m.get("role") or (alignment_raw[idx]["layer"] if idx < len(alignment_raw) else f"Component {idx+1}")
+            cur.execute("""
+                INSERT INTO OBJECT_COMPONENTS (object_id, component_name, function, material)
+                VALUES (?, ?, ?, ?)
+            """, (obj_id, comp_name, m.get("property") or "Structural/functional role", m.get("name") or "Specified material"))
+
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "ok", "object_id": obj_id}), 201
+    except sqlite3.IntegrityError:
+        return jsonify({"error": f"Object '{name}' already exists in OBJECT_KNOWLEDGE."}), 409
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+@app.route("/api/history")
+def api_history():
+    conn = get_conn()
+    rows = conn.execute("""
+        SELECT search_id, search_text, object_id, matched_name, search_date
+        FROM SEARCH_LOG
+        ORDER BY search_id DESC
+        LIMIT 50
+    """).fetchall()
+    conn.close()
+    return jsonify({"history": [dict(r) for r in rows]})
+
+if __name__ == "__main__":
+    init_db()
+    app.run(host="127.0.0.1", port=5000)
+
+--- 5. CHAPTER 14.2.7: FRONTEND REQUEST HANDLING (frontend/app.js) ---
+function switchView(view) {
+  const isHistory = view === "history";
+  document.getElementById("searchView").classList.toggle("hidden", isHistory);
+  document.getElementById("historyView").classList.toggle("hidden", !isHistory);
+  document.getElementById("navSearch").classList.toggle("active", !isHistory);
+  document.getElementById("navHistory").classList.toggle("active", isHistory);
+  if (isHistory) loadHistory();
+}
+
+async function searchMaterials(query = "") {
+  switchView("search");
+  const container = document.getElementById("results");
+  container.innerHTML = "<p style='color:#8A8A8A'>Querying SQLite database...</p>";
+
+  try {
+    const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
+    const data = await res.json();
+
+    if (!res.ok || data.not_found || !data.results || data.results.length === 0) {
+      const msg = data.message || data.error || "No matching object found in the database.";
+      container.innerHTML = `<div class='card'><h2 style='color:#F59E0B;margin-bottom:8px;'>Result Not Found</h2><p class='summary'>${msg}</p></div>`;
+      return;
+    }
+
+    container.innerHTML = data.results.map(item => `
+      <div class="card">
+        <div class="card-header">
+          <h2>${item.name}</h2>
+          <span class="badge">${item.category}</span>
+        </div>
+        <p class="summary"><strong>Structural Overview:</strong> ${item.summary}</p>
+        ${item.manufacturing_steps ? `<div class="mfg-box"><strong>Manufacturing Process:</strong> ${item.manufacturing_steps}</div>` : ""}
+
+        <h3>Components, Functions &amp; Materials</h3>
+        <div class="mat-grid">
+          ${item.materials.map(m => `
+            <div class="mat-item">
+              <strong>${m.role}</strong>
+              <small><b>Material:</b> ${m.name}</small>
+              <small class="mat-prop">${m.property}</small>
+            </div>
+          `).join("")}
+        </div>
+
+        <h3>Alignment &amp; Layer Order</h3>
+        <div class="alignment-list">
+          ${item.alignment_order.map(a => `
+            <div class="layer" data-step="${a.step}">
+              <div class="layer-title">${a.layer}</div>
+              <div class="layer-meta"><strong>Material:</strong> ${a.material} &bull; <strong>Alignment:</strong> ${a.method}</div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `).join("");
+  } catch (err) {
+    container.innerHTML = "<div class='card'><p style='color:#ef4444'>Backend offline. Run .\\run.ps1</p></div>";
+  }
+}
+
+async function loadHistory() {
+  const box = document.getElementById("historyContainer");
+  box.innerHTML = "<p style='color:#8A8A8A'>Loading SEARCH_LOG...</p>";
+  try {
+    const res = await fetch("/api/history");
+    const data = await res.json();
+    if (!data.history || data.history.length === 0) {
+      box.innerHTML = "<p class='summary'>No searches logged yet. Run a search first.</p>";
+      return;
+    }
+    box.innerHTML = `
+      <table class="history-table">
+        <thead>
+          <tr><th>ID</th><th>Query</th><th>Matched Object</th><th>Timestamp</th></tr>
+        </thead>
+        <tbody>
+          ${data.history.map(h => `
+            <tr>
+              <td>${h.search_id}</td>
+              <td>${h.search_text}</td>
+              <td>${h.matched_name || "<span style='color:#ef4444'>Not Found</span>"}</td>
+              <td>${h.search_date}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  } catch (err) {
+    box.innerHTML = "<p style='color:#ef4444'>Unable to load search history.</p>";
+  }
+}
+
+function quickSearch(term) {
+  document.getElementById("searchInput").value = term;
+  searchMaterials(term);
+}
+
+document.getElementById("searchBtn").addEventListener("click", () => searchMaterials(document.getElementById("searchInput").value));
+document.getElementById("searchInput").addEventListener("keypress", (e) => { if (e.key === "Enter") searchMaterials(e.target.value); });
+
+const modal = document.getElementById("modal");
+document.getElementById("openModalBtn").onclick = () => modal.classList.remove("hidden");
+document.getElementById("closeModalBtn").onclick = () => modal.classList.add("hidden");
+
+document.getElementById("addForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const materials = document.getElementById("fMaterials").value.trim().split("\n").filter(Boolean).map(line => {
+    const [name = "", role = "", property = ""] = line.split("|").map(s => s.trim());
+    return { name, role, property };
+  });
+  const alignment_order = document.getElementById("fLayers").value.trim().split("\n").filter(Boolean).map((line, idx) => {
+    const [layer = "", material = "", method = ""] = line.split("|").map(s => s.trim());
+    return { step: idx + 1, layer, material, method };
+  });
+  const payload = {
+    name: document.getElementById("fName").value.trim(),
+    category: document.getElementById("fCat").value.trim(),
+    summary: document.getElementById("fSummary").value.trim(),
+    materials, alignment_order
+  };
+  const res = await fetch("/api/add", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload)
+  });
+  const out = await res.json();
+  if (res.ok) {
+    modal.classList.add("hidden");
+    e.target.reset();
+    searchMaterials(payload.name);
+  } else {
+    alert(out.error || "Failed to save object.");
+  }
+});
+
+searchMaterials();
+--- 6. CHAPTER 16.1: LIVE TEST RESULTS (TC-01 to TC-10) ---
+

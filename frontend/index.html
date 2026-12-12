@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>InnerForge - Parts, Materials &amp; Assembly</title>
+  <meta name="theme-color" content="#0A0B0E" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/assets/icon-192.png" type="image/png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside class="side-rail side-left" aria-hidden="true">
+    <div class="rail-item" title="Logic &amp; Design">
+      <div id="railBrain"></div>
+      <span>Logic</span>
+    </div>
+    <div class="rail-line"></div>
+    <div class="rail-item" title="Mechanical Systems">
+      <div id="railMech"></div>
+      <span>Mechanical</span>
+    </div>
+  </aside>
+
+  <aside class="side-rail side-right" aria-hidden="true">
+    <div class="rail-item" title="Electrical Power">
+      <div id="railElec"></div>
+      <span>Electrical</span>
+    </div>
+    <div class="rail-line"></div>
+    <div class="rail-item" title="Circuits &amp; Silicon">
+      <div id="railCircuit"></div>
+      <span>Circuits</span>
+    </div>
+  </aside>
+
+  <nav class="navbar">
+    <div class="brand-wrap" onclick="go('#home')">
+      <span id="brandIcon"></span>
+      <div>
+        <div class="logo">INNER<span>FORGE</span></div>
+        <div class="logo-sub">Materials, Parts &amp; Assembly</div>
+      </div>
+    </div>
+    <div class="nav-links">
+      <button class="nav-btn active" id="navHome" onclick="go('#home')">Explore</button>
+      <button class="nav-btn" id="navMaterials" onclick="go('#materials')">Materials Lab</button>
+      <button class="nav-btn" id="navCompare" onclick="go('#compare')">Compare</button>
+      <button class="nav-btn" id="navDashboard" onclick="go('#dashboard')">Stats</button>
+      <button class="nav-btn" id="navHistory" onclick="go('#history')">History</button>
+      <button class="nav-btn hidden" id="installAppBtn">Install App</button>
+      <button class="add-btn" id="openModalBtn">+ Add Object</button>
+    </div>
+  </nav>
+
+  <main id="appRoot">
+    <section id="pageHome">
+      <div class="hero-panel">
+        <span class="hero-kicker">Hardware &amp; Engineering Reference</span>
+        <h1>Look Inside Cars, Aircraft, Engines &amp; Everyday Electronics</h1>
+        <p class="tagline">
+          Search any machine below or open a card to read a plain-English summary, inspect each component with photos,
+          follow the factory manufacturing stages, and rotate the parts in 3D alignment order.
+        </p>
+
+        <div class="search-box">
+          <input type="text" id="searchInput" list="objectSuggestions" placeholder="Search object or alias (Sports Car, V8, Fighter Jet, Smartphone, TV)..." autocomplete="off" />
+          <datalist id="objectSuggestions"></datalist>
+          <button id="searchBtn">Search</button>
+        </div>
+
+        <div id="recentSearchesBar" class="recent-bar hidden"></div>
+        <div class="filter-bar" id="categoryFilters"></div>
+
+        <div class="material-bar">
+          <span class="mat-label">By Material:</span>
+          <button class="mat-pill" onclick="searchByMaterial('Silicon')">Silicon</button>
+          <button class="mat-pill" onclick="searchByMaterial('Aluminum')">Aluminum</button>
+          <button class="mat-pill" onclick="searchByMaterial('Titanium')">Titanium</button>
+          <button class="mat-pill" onclick="searchByMaterial('Copper')">Copper</button>
+          <button class="mat-pill" onclick="searchByMaterial('Lithium')">Lithium</button>
+          <button class="mat-pill" onclick="searchByMaterial('Steel')">Steel</button>
+          <button class="mat-pill" onclick="searchByMaterial('Glass')">Glass</button>
+          <button class="mat-pill" id="savedOnlyBtn" onclick="showSavedOnly()">&#9733; Saved</button>
+        </div>
+      </div>
+
+      <div id="homeGrid" class="object-grid"></div>
+    </section>
+
+    <section id="pageObject" class="hidden"></section>
+    <section id="pageComponents" class="hidden"></section>
+    <section id="pageManufacturing" class="hidden"></section>
+    <section id="pageAlignment" class="hidden"></section>
+    <section id="pageMaterials" class="hidden"></section>
+
+    <section id="pageCompare" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2>Compare Two Objects Side by Side</h2>
+        </div>
+        <div class="compare-controls">
+          <select id="cmpA"></select>
+          <span class="vs-badge">VS</span>
+          <select id="cmpB"></select>
+          <button class="add-btn" onclick="runComparison()">Compare</button>
+        </div>
+        <div id="compareOutput" class="compare-grid"></div>
+      </div>
+    </section>
+
+    <section id="pageDashboard" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2>Database Overview &amp; Export</h2>
+          <div class="card-actions">
+            <button class="nav-btn" onclick="exportDatabaseJson()">Export JSON</button>
+            <button class="nav-btn" onclick="exportDatabaseCsv()">Export CSV</button>
+            <button class="nav-btn" onclick="loadDashboard()">Refresh</button>
+          </div>
+        </div>
+        <div class="stat-grid" id="statCards"></div>
+        <h3>Objects by Category</h3>
+        <div id="categoryBars"></div>
+        <h3>Most Searched Objects</h3>
+        <div id="topSearches"></div>
+      </div>
+    </section>
+
+    <section id="pageHistory" class="hidden">
+      <div class="card">
+        <div class="card-header">
+          <h2>Search History</h2>
+          <div class="card-actions">
+            <button class="nav-btn" onclick="loadHistory()">Refresh</button>
+            <button class="btn-sm btn-del" onclick="clearHistory()">Clear History</button>
+          </div>
+        </div>
+        <div id="historyContainer"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="modalTitle">Add New Object</h2>
+        <button id="closeModalBtn">&times;</button>
+      </div>
+      <form id="addForm">
+        <input type="hidden" id="fEditId" value="" />
+        <input type="text" id="fName" placeholder="Object Name (e.g., Electric Scooter)" required />
+        <input type="text" id="fCat" placeholder="Category (e.g., Cars, Bikes, Engines, Everyday Electronics)" required />
+        <textarea id="fSummary" placeholder="Clear description of how the object is built..." rows="2" required></textarea>
+        <textarea id="fMaterials" placeholder="Parts &amp; Materials (one per line: Material | Part Name | Function)" rows="3" required></textarea>
+        <textarea id="fLayers" placeholder="Alignment Order (one per line: Layer Name | Material | Assembly Method)" rows="3" required></textarea>
+        <button type="submit" class="submit-btn">Save Object</button>
+      </form>
+    </div>
+  </div>
+
+    <div id="partModal" class="modal hidden" onclick="if(event.target.id==='partModal') closeComponentModal()">
+    <div class="modal-content" style="max-width:680px;" id="partModalBody"></div>
+  </div>
+
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="icons.js"></script>
+  <script src="part_images.js"></script>
+  <script src="mfg_visuals.js"></script>
+  <script src="killer_features.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
