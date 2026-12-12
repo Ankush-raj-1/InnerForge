@@ -252,9 +252,9 @@ function renderObjectPage(obj) {
       <div class="breadcrumb">Explore / <span>${obj.name}</span></div>
       <div class="card-actions">
         <button class="star-btn ${isSaved ? "saved" : ""}" onclick="toggleSave(${obj.object_id})">${isSaved ? "&#9733; Saved" : "&#9734; Save"}</button>
-        <button class="btn-sm offline-hide" onclick="openEditModal(${obj.object_id})">Edit</button>
+        <button class="btn-sm dev-only offline-hide" onclick="openEditModal(${obj.object_id})">Edit</button>
         <button class="btn-sm offline-hide" onclick="openSpecSheet(${obj.object_id})">Spec Sheet / PDF</button>
-        <button class="btn-sm btn-del" onclick="deleteObject(${obj.object_id}, '${escAttr(obj.name)}')">Delete</button>
+        <button class="btn-sm btn-del dev-only" onclick="deleteObject(${obj.object_id}, '${escAttr(obj.name)}')">Delete</button>
       </div>
     </div>
 
