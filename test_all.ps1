@@ -11,11 +11,11 @@ function Test-Endpoint($name, $block) {
 }
 
 Test-Endpoint "Frontend Assets" {
-    foreach ($f in @("/", "/style.css", "/app.js", "/icons.js", "/part_images.js", "/mfg_visuals.js", "/killer_features.js", "/manifest.json")) {
+    foreach ($f in @("/", "/style.css", "/app.js", "/icons.js", "/part_images.js", "/mfg_visuals.js", "/killer_features.js", "/manifest.json", "/offline_guide.js", "/sw.js", "/cmd_spec.js", "/alignment_pro.js", "/install_app.js")) {
         $r = Invoke-WebRequest "$base$f" -UseBasicParsing
         if ($r.StatusCode -ne 200) { throw "Failed $f" }
     }
-    "All 8 frontend files returned HTTP 200"
+    "All 13 frontend files returned HTTP 200"
 }
 
 Test-Endpoint "Objects & Photos" {

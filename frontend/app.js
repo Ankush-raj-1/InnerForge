@@ -252,8 +252,8 @@ function renderObjectPage(obj) {
       <div class="breadcrumb">Explore / <span>${obj.name}</span></div>
       <div class="card-actions">
         <button class="star-btn ${isSaved ? "saved" : ""}" onclick="toggleSave(${obj.object_id})">${isSaved ? "&#9733; Saved" : "&#9734; Save"}</button>
-        <button class="btn-sm" onclick="openEditModal(${obj.object_id})">Edit</button>
-        <button class="btn-sm" onclick="window.print()">Print / PDF</button>
+        <button class="btn-sm offline-hide" onclick="openEditModal(${obj.object_id})">Edit</button>
+        <button class="btn-sm offline-hide" onclick="openSpecSheet(${obj.object_id})">Spec Sheet / PDF</button>
         <button class="btn-sm btn-del" onclick="deleteObject(${obj.object_id}, '${escAttr(obj.name)}')">Delete</button>
       </div>
     </div>
@@ -281,7 +281,7 @@ function renderObjectPage(obj) {
         </div>
       </div>
 
-      ${telemetryHtml}
+      ${typeof buildVisualExplainerStrip === "function" ? buildVisualExplainerStrip(obj) : ""}${telemetryHtml}
       ${matrixHtml}${buildWhatIfSimulatorHtml(obj)}
 
       <h3>Dedicated Engineering Views</h3>
@@ -295,7 +295,7 @@ function renderObjectPage(obj) {
           <span class="portal-cta">Open Components ${ICONS.arrow}</span>
         </div>
 
-        <div class="portal-card" onclick="go('#object/${obj.object_id}/manufacturing')">
+        <div class="portal-card offline-hide" onclick="go('#object/${obj.object_id}/manufacturing')">
           <div>
             <div class="portal-icon">${ICONS.manufacturing}</div>
             <h3>Manufacturing Process</h3>
@@ -335,7 +335,7 @@ function renderComponentsPage(obj) {
       <button class="btn-sm" onclick="go('#object/${obj.object_id}')">${ICONS.back} Back to ${obj.name}</button>
       <div class="breadcrumb">Explore / ${obj.name} / <span>Components</span></div>
       <div class="card-actions">
-        <button class="btn-sm" onclick="go('#object/${obj.object_id}/manufacturing')">${ICONS.manufacturing} Manufacturing</button>
+        <button class="btn-sm offline-hide" onclick="go('#object/${obj.object_id}/manufacturing')">${ICONS.manufacturing} Manufacturing</button>
         <button class="btn-sm" onclick="go('#object/${obj.object_id}/alignment')">${ICONS.alignment} Alignment</button>
       </div>
     </div>
@@ -399,7 +399,7 @@ function renderManufacturingPage(obj) {
       <div>
         ${stages.map((st, idx) => `
           <div class="mfg-step-card">
-            <img class="mfg-step-img" src="${getManufacturingVisual(st.title + ' ' + st.description)}" alt="${escAttr(st.title)}" />
+            <img class="mfg-step-img" src="${typeof getManufacturingPhoto === "function" ? getManufacturingPhoto(st.title + ' ' + st.description) : getManufacturingVisual(st.title + ' ' + st.description)}" data-step="${escAttr(st.title + ' ' + st.description)}" onerror="this.onerror=null;this.src=getManufacturingVisual(this.dataset.step);" alt="${escAttr(st.title)}" />
             <div class="mfg-step-body">
               <span class="mfg-step-num">Stage ${st.stage || idx + 1} of ${stages.length}</span>
               <h3 style="color:#FFF;margin:4px 0 6px;font-size:0.98rem;text-transform:none;letter-spacing:0;">${st.title}</h3>
@@ -434,7 +434,7 @@ function renderAlignmentPage(obj) {
       <div class="breadcrumb">Explore / ${obj.name} / <span>Visual Alignment</span></div>
       <div class="card-actions">
         <button class="btn-sm" onclick="go('#object/${obj.object_id}/components')">${ICONS.components} Components</button>
-        <button class="btn-sm" onclick="go('#object/${obj.object_id}/manufacturing')">${ICONS.manufacturing} Manufacturing</button>
+        <button class="btn-sm offline-hide" onclick="go('#object/${obj.object_id}/manufacturing')">${ICONS.manufacturing} Manufacturing</button>
       </div>
     </div>
 
@@ -477,11 +477,11 @@ function renderAlignmentPage(obj) {
             <h4>Step ${firstStep.step}: ${firstStep.layer}</h4>
             <p><strong>Material:</strong> ${firstStep.material}</p>
             <p><strong>Joining Interface:</strong> ${firstStep.interface || "Precision structural mount"}</p>
-            <p><strong>Role:</strong> ${firstStep.method}</p><div style="margin-top:8px;"><button class="add-btn" onclick="openComponentModal(${obj.object_id}, 0)">Inspect Details &amp; Buy Part</button></div>
+            <p><strong>Role:</strong> ${firstStep.method}</p><div style="margin-top:8px;"><button class="add-btn offline-hide" onclick="openComponentModal(${obj.object_id}, 0)">Inspect Details &amp; Buy Part</button></div>
           </div>
         </div>
 
-        <h3 style="margin-top:20px;">Vertical Layer Cutaway</h3>
+        <div id="guide-box-${obj.object_id}">${buildLayerGuidanceHtml(obj, 0)}</div><h3 style="margin-top:20px;">Guided Vertical Layer Cutaway</h3>
         <div class="cutaway-stack" id="cutaway-stack-${obj.object_id}">
           ${obj.alignment_order.map((a, idx) => `
             <div class="cutaway-layer ${idx === 0 ? "active" : ""}" onclick="selectAlignStep(${obj.object_id}, ${idx})">
@@ -490,7 +490,7 @@ function renderAlignmentPage(obj) {
               <div class="cutaway-info">
                 <div class="cutaway-zone">${a.zone || ("Layer " + a.step)} &bull; ${a.interface || "Structural interface"}</div>
                 <div class="cutaway-title">${a.layer}</div>
-                <div class="cutaway-sub"><b>Material:</b> ${a.material}</div>
+                <div class="cutaway-sub"><b>Material:</b> ${a.material}</div></div><span class="cutaway-guide-tag">Step ${a.step}</span></div>${idx < obj.alignment_order.length - 1 ? `<div class="cutaway-connector">&darr; Aligns onto Step ${a.step + 1}: ${obj.alignment_order[idx + 1].layer}</div>` : ""}<div style="display:none"><div style="display:none">
               </div>
             </div>
           `).join("")}
@@ -526,7 +526,7 @@ function selectAlignStep(objId, idx) {
   const stack = document.getElementById(`cutaway-stack-${objId}`);
   if (stack) stack.querySelectorAll(".cutaway-layer").forEach((el, i) => el.classList.toggle("active", i === idx));
 
-  if (typeof sync3DHighlight === "function") sync3DHighlight(objId, idx);
+  if (typeof sync3DHighlight === "function") sync3DHighlight(objId, idx); if (typeof updateLayerGuidance === "function") updateLayerGuidance(obj, idx);
 
   const detail = document.getElementById(`seq-detail-${objId}`);
   if (detail) {
@@ -536,7 +536,7 @@ function selectAlignStep(objId, idx) {
         <h4>Step ${step.step}: ${step.layer}</h4>
         <p><strong>Material:</strong> ${step.material}</p>
         <p><strong>Joining Interface:</strong> ${step.interface || "Precision structural mount"}</p>
-        <p><strong>Role:</strong> ${step.method}</p><div style="margin-top:8px;"><button class="add-btn" onclick="openComponentModal(${objId}, ${idx})">Inspect Details &amp; Buy Part</button></div>
+        <p><strong>Role:</strong> ${step.method}</p><div style="margin-top:8px;"><button class="add-btn offline-hide" onclick="openComponentModal(${objId}, ${idx})">Inspect Details &amp; Buy Part</button></div>
       </div>`;
   }
 }
@@ -596,7 +596,7 @@ async function loadRecentBar() {
   }
 }
 
-async function loadAllMeta() {
+async function loadAllMeta() { if (!navigator.onLine || (typeof isOfflineLite === "function" && isOfflineLite())) { enableOfflineLiteMode(false); return; }
   try {
     const res = await fetch("/api/search?q=");
     const data = await res.json();
@@ -606,7 +606,7 @@ async function loadAllMeta() {
     renderCategoryFilters();
     loadRecentBar();
   } catch {
-    document.getElementById("homeGrid").innerHTML = `<div class="card" style="grid-column:1/-1;"><h2 style="color:#EF4444;">Backend Offline</h2><p class="tagline">Start InnerForge with: python run.py</p></div>`;
+    if (typeof enableOfflineLiteMode === "function") enableOfflineLiteMode(true);
   }
 }
 
@@ -627,7 +627,7 @@ function filterByCategory(cat) {
   renderHomeGrid(CURRENT_FILTERED);
 }
 
-async function searchMaterials(query = "") {
+async function searchMaterials(query = "") { if (typeof isOfflineLite === "function" && isOfflineLite()) { offlineLocalSearch(query); return; }
   if (!query.trim()) { filterByCategory("All"); return; }
   const res = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
   const data = await res.json();
@@ -837,25 +837,7 @@ document.getElementById("addForm").addEventListener("submit", async e => {
   }
 });
 
-let deferredPrompt = null;
-const installBtn = document.getElementById("installAppBtn");
-window.addEventListener("beforeinstallprompt", e => {
-  e.preventDefault();
-  deferredPrompt = e;
-  if (installBtn) installBtn.classList.remove("hidden");
-});
-if (installBtn) {
-  installBtn.addEventListener("click", async () => {
-    if (!deferredPrompt) return;
-    deferredPrompt.prompt();
-    const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === "accepted") {
-      showToast("InnerForge installed.");
-      installBtn.classList.add("hidden");
-    }
-    deferredPrompt = null;
-  });
-}
+// Install flow handled by install_app.js
 
 document.addEventListener("keydown", e => {
   if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
@@ -876,5 +858,5 @@ if ("serviceWorker" in navigator) {
 }
 
 window.addEventListener("hashchange", router);
-initSwipeGestures();
+initSwipeGestures(); if (typeof initOfflineListeners === "function") initOfflineListeners();
 loadAllMeta().then(() => router());

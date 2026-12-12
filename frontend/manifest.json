@@ -1,12 +1,16 @@
 {
   "id": "/",
-  "name": "InnerForge - Materials & Alignment Explorer",
+  "name": "InnerForge - Hardware & Assembly Explorer",
   "short_name": "InnerForge",
-  "start_url": "/",
+  "description": "Inspect 48 machines, materials, 3D cutaways, and guided assembly layers.",
+  "start_url": "/#home",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#090A0D",
-  "theme_color": "#090A0D",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#0A0B0E",
+  "theme_color": "#0A0B0E",
+  "categories": ["education", "utilities", "reference"],
   "icons": [
     {
       "src": "/assets/icon-192.png",

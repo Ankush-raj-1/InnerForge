@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>InnerForge - Parts, Materials &amp; Assembly</title>
   <meta name="theme-color" content="#0A0B0E" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="InnerForge" />
+  <link rel="apple-touch-icon" href="/assets/icon-192.png" />
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/assets/icon-192.png" type="image/png" />
   <link rel="stylesheet" href="style.css" />
@@ -48,12 +53,16 @@
       <button class="nav-btn" id="navCompare" onclick="go('#compare')">Compare</button>
       <button class="nav-btn" id="navDashboard" onclick="go('#dashboard')">Stats</button>
       <button class="nav-btn" id="navHistory" onclick="go('#history')">History</button>
-      <button class="nav-btn hidden" id="installAppBtn">Install App</button>
+      <button class="nav-btn cmd-trigger" id="cmdOpenBtn" onclick="openCommandPalette()" title="Quick Jump (Ctrl+K)">Quick Jump <kbd>Ctrl+K</kbd></button><button class="nav-btn" id="offlineToggleBtn" onclick="toggleOfflineDemo()" title="Switch to Offline Lite Mode">Offline Mode</button><button class="nav-btn hidden" id="installAppBtn">Install App</button>
       <button class="add-btn" id="openModalBtn">+ Add Object</button>
     </div>
   </nav>
 
   <main id="appRoot">
+    <div id="offlineBanner" class="offline-banner hidden">
+      <span><strong>OFFLINE LITE MODE</strong> &mdash; Running without internet using 6 default objects (Explore, Components &amp; Guided Layering).</span>
+      <button class="add-btn" onclick="tryReconnectOnline()">Reconnect Full Mode</button>
+    </div>
     <section id="pageHome">
       <div class="hero-panel">
         <span class="hero-kicker">Hardware &amp; Engineering Reference</span>
@@ -163,12 +172,95 @@
     <div class="modal-content" style="max-width:680px;" id="partModalBody"></div>
   </div>
 
+    <!-- Ctrl+K Command Palette -->
+  <div id="cmdPalette" class="cmd-overlay hidden" onclick="if(event.target.id==='cmdPalette') closeCommandPalette()">
+    <div class="cmd-dialog" role="dialog" aria-label="Quick Command Palette">
+      <div class="cmd-input-row">
+        <span class="cmd-prompt">&gt;_</span>
+        <input type="text" id="cmdInput" placeholder="Jump to any object, alloy, or command (e.g., Fighter Jet, Titanium, Compare)..." autocomplete="off" />
+        <kbd class="cmd-esc" onclick="closeCommandPalette()">ESC</kbd>
+      </div>
+      <div id="cmdList" class="cmd-list"></div>
+      <div class="cmd-footer">
+        <span><kbd>&uarr;</kbd> <kbd>&darr;</kbd> Navigate</span>
+        <span><kbd>Enter</kbd> Open</span>
+        <span><kbd>Ctrl+K</kbd> Toggle</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Printable Spec Sheet Preview Modal -->
+  <div id="specModal" class="modal hidden" onclick="if(event.target.id==='specModal') closeSpecSheet()">
+    <div class="spec-modal-shell">
+      <div class="spec-toolbar">
+        <div class="spec-url-group">
+          <label for="specBaseUrlInput">QR Live Base URL:</label>
+          <input type="text" id="specBaseUrlInput" placeholder="https://innerforge.onrender.com" />
+          <button class="btn-sm" onclick="updateSpecQrBase()">Update QR</button>
+        </div>
+        <div class="card-actions">
+          <button class="add-btn" onclick="printActiveSpecSheet()">Print / Save PDF</button>
+          <button class="btn-sm" onclick="closeSpecSheet()">Close</button>
+        </div>
+      </div>
+      <div id="specPreviewWrap" class="spec-preview-scroll"></div>
+    </div>
+  </div>
+
+  <!-- Dedicated Print-Only Output Container -->
+  <div id="specPrintRoot"></div>
+
+    <!-- App Download & Install Modal -->
+  <div id="installModal" class="modal hidden" onclick="if(event.target.id==='installModal') closeInstallModal()">
+    <div class="modal-content" style="max-width:460px;">
+      <div class="modal-header">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <img src="/assets/icon-192.png" alt="InnerForge Icon" style="width:48px;height:48px;border-radius:10px;border:1px solid #353948;" />
+          <div>
+            <h2 style="font-size:1.15rem;color:#FFF;">Install InnerForge App</h2>
+            <div style="font-size:0.76rem;color:#9CA3AF;">Standalone Phone &amp; Desktop App &bull; Works Offline</div>
+          </div>
+        </div>
+        <button onclick="closeInstallModal()">&times;</button>
+      </div>
+
+      <div class="info-block" style="margin-bottom:12px;">
+        <h4>App Package Details</h4>
+        <p>Includes full touch-gesture 3D viewer, mobile bottom navigation, and Offline Lite Mode with 6 built-in machines.</p>
+      </div>
+
+      <div id="installStatusText" style="font-size:0.84rem;color:#E4E4E7;margin-bottom:8px;font-weight:600;"></div>
+      <div class="align-progress-wrap" style="margin-bottom:14px;">
+        <div class="align-progress-bar" id="installProgressBar" style="width:0%"></div>
+      </div>
+
+      <div id="installManualGuide" class="info-block hidden" style="margin-bottom:14px;border-left-color:#22C55E;"></div>
+
+      <div class="card-actions" style="justify-content:flex-end;">
+        <button class="btn-sm" onclick="closeInstallModal()">Later</button>
+        <button class="add-btn" id="btnDownloadPkg" onclick="downloadAppPackage()">1. Download App Package</button>
+        <button class="complete-btn hidden" id="btnConfirmInstall" onclick="confirmDeviceInstall()">2. Install to Device</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Bottom App Navigation Bar (Visible on Phones) -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
+    <button onclick="go('#home')" id="mobHome"><span>&#8962;</span><small>Explore</small></button>
+    <button onclick="go('#materials')" id="mobMat" class="offline-hide"><span>&#9883;</span><small>Lab</small></button>
+    <button onclick="openCommandPalette()" id="mobCmd"><span>&#128269;</span><small>Jump</small></button>
+    <button onclick="go('#compare')" id="mobCmp" class="offline-hide"><span>&#8644;</span><small>Compare</small></button>
+    <button onclick="openInstallModal()" id="mobApp"><span>&#8681;</span><small>App</small></button>
+  </nav>
+
   <div id="toastContainer" class="toast-container"></div>
 
   <script src="icons.js"></script>
   <script src="part_images.js"></script>
   <script src="mfg_visuals.js"></script>
   <script src="killer_features.js"></script>
+  <script src="offline_guide.js"></script><script src="cmd_spec.js"></script><script src="install_app.js"></script>
   <script src="app.js"></script>
+  <script src="alignment_pro.js"></script>
 </body>
 </html>

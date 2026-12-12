@@ -780,7 +780,7 @@ function renderMaterialsLabPage(slug = "") {
 
         <div class="lab-info-panel">
           <span class="badge" style="margin-bottom:8px;">${active.family}</span>
-          <h2 style="color:#FFF;margin-bottom:12px;">${active.name}</h2>
+          <div class="mat-hero-header"><img class="mat-hero-photo" src="/assets/images/mat_${active.slug}.jpg" onerror="this.style.display='none'" alt="${active.name}" /><div><h2 style="color:#FFF;margin-bottom:4px;">${active.name}</h2><p style="color:#9CA3AF;font-size:0.84rem;">${active.family}</p></div></div>
 
           <div class="pro-spec-grid" style="margin-top:0;">
             <div class="pro-spec-card"><div class="pro-spec-label">Density</div><div class="pro-spec-val">${active.density}</div></div>
