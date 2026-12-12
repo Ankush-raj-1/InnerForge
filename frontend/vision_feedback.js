@@ -1,0 +1,311 @@
+let LAST_SCAN_DATA_URL = "";
+let FB_RATING = 5;
+
+/* ---------- 1. DEVELOPER MODE (Strict Data Manipulation Lock) ---------- */
+function getDevKey() {
+  return sessionStorage.getItem("innerforge_dev_key") || "";
+}
+
+function isDevMode() {
+  return Boolean(getDevKey());
+}
+
+function getDevHeaders(extra = {}) {
+  const h = Object.assign({}, extra);
+  const key = getDevKey();
+  if (key) h["X-Dev-Key"] = key;
+  return h;
+}
+
+function applyDevModeUI() {
+  const active = isDevMode();
+  document.body.classList.toggle("dev-mode", active);
+  const btn = document.getElementById("devModeBtn");
+  if (btn) {
+    btn.textContent = active ? "Dev: ON" : "Dev";
+    btn.classList.toggle("active", active);
+  }
+}
+
+function openDevModal() {
+  if (isDevMode()) {
+    if (confirm("Exit Developer Mode and lock all data editing/deletion controls?")) {
+      sessionStorage.removeItem("innerforge_dev_key");
+      applyDevModeUI();
+      showToast("Developer Mode locked.");
+    }
+    return;
+  }
+  const m = document.getElementById("devModal");
+  const inp = document.getElementById("devKeyInput");
+  if (!m || !inp) return;
+  inp.value = "";
+  m.classList.remove("hidden");
+  setTimeout(() => inp.focus(), 20);
+}
+
+function closeDevModal() {
+  const m = document.getElementById("devModal");
+  if (m) m.classList.add("hidden");
+}
+
+async function submitDevUnlock(e) {
+  e.preventDefault();
+  const key = (document.getElementById("devKeyInput").value || "").trim();
+  if (!key) return;
+  try {
+    const res = await fetch("/api/dev/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key })
+    });
+    if (res.ok) {
+      sessionStorage.setItem("innerforge_dev_key", key);
+      closeDevModal();
+      applyDevModeUI();
+      showToast("Developer Mode unlocked, Batman.");
+    } else {
+      showToast("Invalid developer PIN.", true);
+    }
+  } catch {
+    showToast("Cannot verify developer PIN offline.", true);
+  }
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "d") {
+    e.preventDefault();
+    openDevModal();
+  }
+});
+
+/* ---------- 2. DUAL VISION SCANNER (Users Scan; Only Dev Modifies Dataset) ---------- */
+function openVisionModal() {
+  if (typeof isOfflineLite === "function" && isOfflineLite()) {
+    showToast("Photo identification requires online mode.", true);
+    return;
+  }
+  const m = document.getElementById("visionModal");
+  if (m) m.classList.remove("hidden");
+}
+
+function closeVisionModal() {
+  const m = document.getElementById("visionModal");
+  if (m) m.classList.add("hidden");
+}
+
+function resizeImageFile(file, maxDim = 480) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.86));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function handleVisionFileSelect(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    LAST_SCAN_DATA_URL = await resizeImageFile(file, 480);
+    const prev = document.getElementById("visionPreviewImg");
+    if (prev) {
+      prev.src = LAST_SCAN_DATA_URL;
+      prev.classList.remove("hidden");
+    }
+    await runVisionIdentify();
+  } catch {
+    showToast("Could not read selected photo.", true);
+  }
+}
+
+async function runVisionIdentify() {
+  if (!LAST_SCAN_DATA_URL) {
+    showToast("Pick or capture a photo first.", true);
+    return;
+  }
+  const out = document.getElementById("visionResults");
+  const engineSel = document.getElementById("visionEngineSelect");
+  const engine = engineSel ? engineSel.value : "auto";
+  out.innerHTML = `<p style="color:#E5A00D;font-size:0.86rem;">Analyzing image...</p>`;
+
+  try {
+    const res = await fetch("/api/identify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_data: LAST_SCAN_DATA_URL, engine })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.predictions || !data.predictions.length) {
+      out.innerHTML = `<p style="color:#EF4444;">${data.error || "No visual match found."}</p>`;
+      return;
+    }
+
+    const opts = ALL_OBJECTS.map(o => `<option value="${escAttr(o.name)}">${o.name}</option>`).join("");
+    out.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;">
+        <span class="badge">Engine: ${data.engine}</span>
+        <span style="font-size:0.74rem;color:#9CA3AF;">CNN Trained Locally: ${data.cnn_available ? "Yes" : "Using Simple Vision"}</span>
+      </div>
+      <div class="vision-hit-list">
+        ${data.predictions.map((p, idx) => `
+          <div class="vision-hit ${idx === 0 ? "top-hit" : ""}">
+            <div>
+              <strong>${idx + 1}. ${p.name}</strong>
+              <span class="vision-conf">${p.confidence}% match</span>
+            </div>
+            <div class="card-actions">
+              <button class="add-btn" onclick="closeVisionModal();go('#object/${p.object_id}')">Open</button>
+              <button class="btn-sm dev-only" onclick="confirmVisionSample('${escAttr(p.name)}')">&#10003; Train</button>
+            </div>
+          </div>
+        `).join("")}
+      </div>
+      <div class="teach-box dev-only-block">
+        <label style="font-size:0.74rem;color:#9CA3AF;font-weight:700;">Developer Only &mdash; Add photo to daily CNN &amp; Simple Vision dataset:</label>
+        <div style="display:flex;gap:8px;margin-top:6px;flex-wrap:wrap;">
+          <select id="teachObjectSelect" style="flex:1;min-width:180px;background:#101218;color:#FFF;border:1px solid #2D313F;padding:7px;border-radius:4px;">${opts}</select>
+          <button class="btn-sm" onclick="confirmVisionSample(document.getElementById('teachObjectSelect').value)">Save to Training Set</button>
+        </div>
+      </div>
+    `;
+  } catch {
+    out.innerHTML = `<p style="color:#EF4444;">Vision service unreachable.</p>`;
+  }
+}
+
+async function confirmVisionSample(objName) {
+  if (!isDevMode()) {
+    showToast("Developer Mode required to modify training dataset.", true);
+    return;
+  }
+  if (!LAST_SCAN_DATA_URL || !objName) return;
+  try {
+    const res = await fetch("/api/identify/confirm", {
+      method: "POST",
+      headers: getDevHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ image_data: LAST_SCAN_DATA_URL, object_name: objName })
+    });
+    const data = await res.json();
+    if (res.ok) showToast(data.message || "Saved to training dataset!");
+    else showToast(data.error || "Could not save sample.", true);
+  } catch {
+    showToast("Offline: cannot upload training sample.", true);
+  }
+}
+
+/* ---------- 3. USER FEEDBACK SYSTEM ---------- */
+function openFeedbackModal(defaultObj = "") {
+  if (typeof isOfflineLite === "function" && isOfflineLite()) {
+    showToast("Feedback requires online mode.", true);
+    return;
+  }
+  const m = document.getElementById("feedbackModal");
+  if (!m) return;
+  const objInp = document.getElementById("fbObject");
+  if (objInp && defaultObj) objInp.value = defaultObj;
+  setFbRating(5);
+  m.classList.remove("hidden");
+  loadFeedbackList();
+}
+
+function closeFeedbackModal() {
+  const m = document.getElementById("feedbackModal");
+  if (m) m.classList.add("hidden");
+}
+
+function setFbRating(val) {
+  FB_RATING = val;
+  document.querySelectorAll("#fbStars button").forEach((b, i) => {
+    b.classList.toggle("active", i < val);
+  });
+}
+
+async function submitFeedbackForm(e) {
+  e.preventDefault();
+  const payload = {
+    user_name: (document.getElementById("fbName").value || "Anonymous").trim(),
+    category: document.getElementById("fbCategory").value,
+    object_name: (document.getElementById("fbObject").value || "").trim(),
+    rating: FB_RATING,
+    message: (document.getElementById("fbMessage").value || "").trim()
+  };
+  try {
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const out = await res.json();
+    if (res.ok) {
+      e.target.reset();
+      setFbRating(5);
+      showToast("Thank you! Your feedback has been saved.");
+      loadFeedbackList();
+    } else {
+      showToast(out.error || "Could not submit feedback.", true);
+    }
+  } catch {
+    showToast("Server unreachable.", true);
+  }
+}
+
+async function loadFeedbackList() {
+  const box = document.getElementById("fbListBox");
+  const summary = document.getElementById("fbSummaryBadge");
+  if (!box) return;
+  try {
+    const res = await fetch("/api/feedback");
+    const data = await res.json();
+    if (summary) summary.textContent = `${data.count || 0} Reviews | Avg ${data.avg_rating || 0}/5`;
+    if (!data.items || !data.items.length) {
+      box.innerHTML = `<p style="color:#9CA3AF;font-size:0.82rem;">No feedback submitted yet. Be the first!</p>`;
+      return;
+    }
+    box.innerHTML = data.items.slice(0, 12).map(it => `
+      <div class="fb-item">
+        <div class="fb-item-head">
+          <strong>${it.user_name}</strong>
+          <span style="color:#E5A00D;">${"&#9733;".repeat(it.rating)}${"&#9734;".repeat(5 - it.rating)}</span>
+          <span class="badge">${it.category}</span>
+          ${it.object_name ? `<span style="font-size:0.72rem;color:#9CA3AF;">${it.object_name}</span>` : ""}
+          <button class="btn-sm btn-del dev-only" style="margin-left:auto;padding:2px 7px;font-size:0.68rem;" onclick="deleteFeedbackItem(${it.feedback_id})">Delete</button>
+        </div>
+        <p>${it.message}</p>
+        <small>${it.created_at}</small>
+      </div>
+    `).join("");
+  } catch {
+    box.innerHTML = "";
+  }
+}
+
+async function deleteFeedbackItem(id) {
+  if (!isDevMode()) {
+    showToast("Developer Mode required.", true);
+    return;
+  }
+  const res = await fetch(`/api/feedback/${id}`, { method: "DELETE", headers: getDevHeaders() });
+  if (res.ok) {
+    showToast("Feedback deleted.");
+    loadFeedbackList();
+  } else {
+    showToast("Developer authorization required.", true);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  applyDevModeUI();
+});

@@ -627,3 +627,38 @@ html, body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transp
   .mobile-bottom-nav button small { font-size: 0.68rem; font-weight: 700; }
   .mobile-bottom-nav button:active, .mobile-bottom-nav button:hover { color: #E5A00D; }
 }
+
+/* Developer-Only Gating */
+.dev-only { display: none !important; }
+.dev-only-block { display: none !important; }
+body.dev-mode .dev-only { display: inline-flex !important; }
+body.dev-mode .dev-only-block { display: block !important; }
+
+/* Vision Identify & Feedback UI */
+.vision-hit-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.vision-hit {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+  background: #161820; border: 1px solid #2A2E3B; border-radius: 6px; padding: 10px 12px;
+}
+.vision-hit.top-hit { border-color: #E5A00D; background: #1F190D; }
+.vision-hit strong { color: #FFF; font-size: 0.9rem; display: block; }
+.vision-conf { font-size: 0.75rem; color: #E5A00D; font-weight: 700; }
+.teach-box { background: #101218; border: 1px solid #252935; border-radius: 6px; padding: 10px 12px; }
+
+.fb-stars { display: inline-flex; gap: 4px; }
+.fb-stars button { background: none; border: none; font-size: 1.35rem; color: #3F4454; cursor: pointer; padding: 0 2px; }
+.fb-stars button.active { color: #E5A00D; }
+.fb-list { display: flex; flex-direction: column; gap: 8px; }
+.fb-item { background: #161820; border: 1px solid #262A36; border-radius: 6px; padding: 10px 12px; }
+.fb-item-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px; font-size: 0.82rem; }
+.fb-item p { font-size: 0.84rem; color: #D4D4D8; line-height: 1.45; }
+.fb-item small { font-size: 0.7rem; color: #7E8392; display: block; margin-top: 4px; }
+
+/* Smooth Mobile & Tablet Fit */
+@media (max-width: 768px) {
+  .search-box { flex-wrap: wrap; }
+  .search-box input { min-width: 100%; }
+  .search-box button { flex: 1; padding: 10px; }
+  .object-grid { grid-template-columns: 1fr; }
+  .modal-content { max-height: 90vh; overflow-y: auto; }
+}

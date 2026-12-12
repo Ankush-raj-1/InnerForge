@@ -4,7 +4,7 @@ let APP_PACKAGE_DOWNLOADED = false;
 const PACKAGE_FILES = [
   "/", "/index.html", "/style.css", "/icons.js", "/part_images.js",
   "/mfg_visuals.js", "/killer_features.js", "/offline_guide.js",
-  "/cmd_spec.js", "/install_app.js", "/app.js", "/alignment_pro.js",
+  "/cmd_spec.js", "/install_app.js", "/vision_feedback.js", "/app.js", "/alignment_pro.js",
   "/manifest.json", "/assets/icon-192.png", "/assets/icon-512.png"
 ];
 
@@ -107,7 +107,7 @@ async function downloadAppPackage() {
   statusEl.textContent = "Downloading app files & offline cache...";
 
   try {
-    const cache = ("caches" in window) ? await caches.open("innerforge-offline-v6") : null;
+    const cache = ("caches" in window) ? await caches.open("innerforge-offline-v7") : null;
     for (let i = 0; i < PACKAGE_FILES.length; i++) {
       const url = PACKAGE_FILES[i];
       if (cache) {

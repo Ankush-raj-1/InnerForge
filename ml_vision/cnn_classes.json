@@ -1,0 +1,242 @@
+[
+  {
+    "object_id": 33,
+    "name": "3D Printer",
+    "slug": "3d_printer"
+  },
+  {
+    "object_id": 22,
+    "name": "Bluetooth Speaker",
+    "slug": "bluetooth_speaker"
+  },
+  {
+    "object_id": 1,
+    "name": "Camera",
+    "slug": "camera"
+  },
+  {
+    "object_id": 15,
+    "name": "Car Alternator",
+    "slug": "car_alternator"
+  },
+  {
+    "object_id": 13,
+    "name": "Car Disc Brake System",
+    "slug": "car_disc_brake_system"
+  },
+  {
+    "object_id": 14,
+    "name": "Car Tire",
+    "slug": "car_tire"
+  },
+  {
+    "object_id": 38,
+    "name": "Commercial Airliner",
+    "slug": "commercial_airliner"
+  },
+  {
+    "object_id": 2,
+    "name": "Computer",
+    "slug": "computer"
+  },
+  {
+    "object_id": 47,
+    "name": "Diesel Semi-Truck",
+    "slug": "diesel_semi_truck"
+  },
+  {
+    "object_id": 3,
+    "name": "Earbuds",
+    "slug": "earbuds"
+  },
+  {
+    "object_id": 31,
+    "name": "Electric Car",
+    "slug": "electric_car"
+  },
+  {
+    "object_id": 24,
+    "name": "Electric Kettle",
+    "slug": "electric_kettle"
+  },
+  {
+    "object_id": 12,
+    "name": "Electric Vehicle Battery Pack",
+    "slug": "electric_vehicle_battery_pack"
+  },
+  {
+    "object_id": 36,
+    "name": "Fighter Jet",
+    "slug": "fighter_jet"
+  },
+  {
+    "object_id": 46,
+    "name": "Formula 1 Race Car",
+    "slug": "formula_1_race_car"
+  },
+  {
+    "object_id": 48,
+    "name": "Gaming Console",
+    "slug": "gaming_console"
+  },
+  {
+    "object_id": 4,
+    "name": "Headphone",
+    "slug": "headphone"
+  },
+  {
+    "object_id": 37,
+    "name": "Helicopter",
+    "slug": "helicopter"
+  },
+  {
+    "object_id": 44,
+    "name": "Hydraulic Excavator",
+    "slug": "hydraulic_excavator"
+  },
+  {
+    "object_id": 42,
+    "name": "Industrial Robot Arm",
+    "slug": "industrial_robot_arm"
+  },
+  {
+    "object_id": 11,
+    "name": "Internal Combustion Engine",
+    "slug": "internal_combustion_engine"
+  },
+  {
+    "object_id": 30,
+    "name": "Jet Engine (Turbofan)",
+    "slug": "jet_engine_turbofan"
+  },
+  {
+    "object_id": 5,
+    "name": "Keyboard",
+    "slug": "keyboard"
+  },
+  {
+    "object_id": 6,
+    "name": "Laptop",
+    "slug": "laptop"
+  },
+  {
+    "object_id": 23,
+    "name": "LED Bulb",
+    "slug": "led_bulb"
+  },
+  {
+    "object_id": 39,
+    "name": "Main Battle Tank",
+    "slug": "main_battle_tank"
+  },
+  {
+    "object_id": 45,
+    "name": "Manual Gearbox (Transmission)",
+    "slug": "manual_gearbox_transmission"
+  },
+  {
+    "object_id": 17,
+    "name": "Microwave Oven",
+    "slug": "microwave_oven"
+  },
+  {
+    "object_id": 40,
+    "name": "Military Radar System",
+    "slug": "military_radar_system"
+  },
+  {
+    "object_id": 7,
+    "name": "Mouse",
+    "slug": "mouse"
+  },
+  {
+    "object_id": 21,
+    "name": "Power Bank",
+    "slug": "power_bank"
+  },
+  {
+    "object_id": 8,
+    "name": "Projector",
+    "slug": "projector"
+  },
+  {
+    "object_id": 32,
+    "name": "Quadcopter Drone",
+    "slug": "quadcopter_drone"
+  },
+  {
+    "object_id": 18,
+    "name": "Refrigerator",
+    "slug": "refrigerator"
+  },
+  {
+    "object_id": 16,
+    "name": "Smart TV",
+    "slug": "smart_tv"
+  },
+  {
+    "object_id": 9,
+    "name": "Smartphone",
+    "slug": "smartphone"
+  },
+  {
+    "object_id": 50,
+    "name": "Solar Panel",
+    "slug": "solar_panel"
+  },
+  {
+    "object_id": 19,
+    "name": "Split Air Conditioner",
+    "slug": "split_air_conditioner"
+  },
+  {
+    "object_id": 26,
+    "name": "Sports Car",
+    "slug": "sports_car"
+  },
+  {
+    "object_id": 41,
+    "name": "Submarine",
+    "slug": "submarine"
+  },
+  {
+    "object_id": 27,
+    "name": "Superbike (Motorcycle)",
+    "slug": "superbike_motorcycle"
+  },
+  {
+    "object_id": 29,
+    "name": "Turbocharger",
+    "slug": "turbocharger"
+  },
+  {
+    "object_id": 28,
+    "name": "V8 Engine",
+    "slug": "v8_engine"
+  },
+  {
+    "object_id": 49,
+    "name": "VR Headset",
+    "slug": "vr_headset"
+  },
+  {
+    "object_id": 25,
+    "name": "Washing Machine",
+    "slug": "washing_machine"
+  },
+  {
+    "object_id": 10,
+    "name": "Watch",
+    "slug": "watch"
+  },
+  {
+    "object_id": 20,
+    "name": "Wi-Fi Router",
+    "slug": "wi_fi_router"
+  },
+  {
+    "object_id": 43,
+    "name": "Wind Turbine",
+    "slug": "wind_turbine"
+  }
+]

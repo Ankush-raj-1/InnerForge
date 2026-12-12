@@ -7,3 +7,6 @@ node_modules/
 package-lock.json
 *.msi
 *.exe
+ml_vision/innerforge_cnn.pth
+ml_vision/training.log
+

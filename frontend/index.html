@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>InnerForge - Parts, Materials &amp; Assembly</title>
   <meta name="theme-color" content="#0A0B0E" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -16,27 +16,15 @@
 </head>
 <body>
   <aside class="side-rail side-left" aria-hidden="true">
-    <div class="rail-item" title="Logic &amp; Design">
-      <div id="railBrain"></div>
-      <span>Logic</span>
-    </div>
+    <div class="rail-item" title="Logic &amp; Design"><div id="railBrain"></div><span>Logic</span></div>
     <div class="rail-line"></div>
-    <div class="rail-item" title="Mechanical Systems">
-      <div id="railMech"></div>
-      <span>Mechanical</span>
-    </div>
+    <div class="rail-item" title="Mechanical Systems"><div id="railMech"></div><span>Mechanical</span></div>
   </aside>
 
   <aside class="side-rail side-right" aria-hidden="true">
-    <div class="rail-item" title="Electrical Power">
-      <div id="railElec"></div>
-      <span>Electrical</span>
-    </div>
+    <div class="rail-item" title="Electrical Power"><div id="railElec"></div><span>Electrical</span></div>
     <div class="rail-line"></div>
-    <div class="rail-item" title="Circuits &amp; Silicon">
-      <div id="railCircuit"></div>
-      <span>Circuits</span>
-    </div>
+    <div class="rail-item" title="Circuits &amp; Silicon"><div id="railCircuit"></div><span>Circuits</span></div>
   </aside>
 
   <nav class="navbar">
@@ -49,32 +37,38 @@
     </div>
     <div class="nav-links">
       <button class="nav-btn active" id="navHome" onclick="go('#home')">Explore</button>
-      <button class="nav-btn" id="navMaterials" onclick="go('#materials')">Materials Lab</button>
+      <button class="nav-btn" id="navMaterials" onclick="go('#materials')">Lab</button>
       <button class="nav-btn" id="navCompare" onclick="go('#compare')">Compare</button>
       <button class="nav-btn" id="navDashboard" onclick="go('#dashboard')">Stats</button>
       <button class="nav-btn" id="navHistory" onclick="go('#history')">History</button>
-      <button class="nav-btn cmd-trigger" id="cmdOpenBtn" onclick="openCommandPalette()" title="Quick Jump (Ctrl+K)">Quick Jump <kbd>Ctrl+K</kbd></button><button class="nav-btn" id="offlineToggleBtn" onclick="toggleOfflineDemo()" title="Switch to Offline Lite Mode">Offline Mode</button><button class="nav-btn hidden" id="installAppBtn">Install App</button>
-      <button class="add-btn" id="openModalBtn">+ Add Object</button>
+      <button class="nav-btn offline-hide" onclick="openVisionModal()">Scan Photo</button>
+      <button class="nav-btn offline-hide" onclick="openFeedbackModal()">Feedback</button>
+      <button class="nav-btn cmd-trigger" id="cmdOpenBtn" onclick="openCommandPalette()" title="Quick Jump (Ctrl+K)">Jump <kbd>Ctrl+K</kbd></button>
+      <button class="nav-btn" id="offlineToggleBtn" onclick="toggleOfflineDemo()">Offline</button>
+      <button class="nav-btn hidden" id="installAppBtn">Get App</button>
+      <button class="nav-btn" id="devModeBtn" onclick="openDevModal()" title="Developer Mode (Ctrl+Shift+D)">Dev</button>
+      <button class="add-btn dev-only" id="openModalBtn">+ Add Object</button>
     </div>
   </nav>
 
   <main id="appRoot">
     <div id="offlineBanner" class="offline-banner hidden">
-      <span><strong>OFFLINE LITE MODE</strong> &mdash; Running without internet using 6 default objects (Explore, Components &amp; Guided Layering).</span>
-      <button class="add-btn" onclick="tryReconnectOnline()">Reconnect Full Mode</button>
+      <span><strong>OFFLINE LITE MODE</strong> &mdash; Running without internet using 6 default objects.</span>
+      <button class="add-btn" onclick="tryReconnectOnline()">Reconnect</button>
     </div>
+
     <section id="pageHome">
       <div class="hero-panel">
         <span class="hero-kicker">Hardware &amp; Engineering Reference</span>
         <h1>Look Inside Cars, Aircraft, Engines &amp; Everyday Electronics</h1>
         <p class="tagline">
-          Search any machine below or open a card to read a plain-English summary, inspect each component with photos,
-          follow the factory manufacturing stages, and rotate the parts in 3D alignment order.
+          Search any object or scan a photo to read a plain-English breakdown, inspect real component photos, follow factory manufacturing stages, and explore guided 3D layer alignment.
         </p>
 
         <div class="search-box">
           <input type="text" id="searchInput" list="objectSuggestions" placeholder="Search object or alias (Sports Car, V8, Fighter Jet, Smartphone, TV)..." autocomplete="off" />
           <datalist id="objectSuggestions"></datalist>
+          <button class="btn-sm offline-hide" type="button" onclick="openVisionModal()" title="Identify by photo">&#128247; Photo</button>
           <button id="searchBtn">Search</button>
         </div>
 
@@ -105,9 +99,7 @@
 
     <section id="pageCompare" class="hidden">
       <div class="card">
-        <div class="card-header">
-          <h2>Compare Two Objects Side by Side</h2>
-        </div>
+        <div class="card-header"><h2>Compare Two Objects Side by Side</h2></div>
         <div class="compare-controls">
           <select id="cmpA"></select>
           <span class="vs-badge">VS</span>
@@ -142,7 +134,7 @@
           <h2>Search History</h2>
           <div class="card-actions">
             <button class="nav-btn" onclick="loadHistory()">Refresh</button>
-            <button class="btn-sm btn-del" onclick="clearHistory()">Clear History</button>
+            <button class="btn-sm btn-del dev-only" onclick="clearHistory()">Clear History</button>
           </div>
         </div>
         <div id="historyContainer"></div>
@@ -150,10 +142,11 @@
     </section>
   </main>
 
-  <div id="modal" class="modal hidden">
+  <!-- Developer-Only Add / Edit Object Modal -->
+  <div id="modal" class="modal hidden" onclick="if(event.target.id==='modal') this.classList.add('hidden')">
     <div class="modal-content">
       <div class="modal-header">
-        <h2 id="modalTitle">Add New Object</h2>
+        <h2 id="modalTitle">Add New Object (Developer)</h2>
         <button id="closeModalBtn">&times;</button>
       </div>
       <form id="addForm">
@@ -168,16 +161,108 @@
     </div>
   </div>
 
-    <div id="partModal" class="modal hidden" onclick="if(event.target.id==='partModal') closeComponentModal()">
+  <!-- Developer Unlock Modal -->
+  <div id="devModal" class="modal hidden" onclick="if(event.target.id==='devModal') closeDevModal()">
+    <div class="modal-content" style="max-width:400px;">
+      <div class="modal-header">
+        <h2>Developer Access</h2>
+        <button onclick="closeDevModal()">&times;</button>
+      </div>
+      <p style="font-size:0.84rem;color:#9CA3AF;margin-bottom:12px;">
+        Only developers can add, edit, or delete data. Regular users can explore, scan photos, compare, and submit feedback.
+      </p>
+      <form onsubmit="submitDevUnlock(event)" style="display:flex;flex-direction:column;gap:10px;">
+        <input type="password" id="devKeyInput" placeholder="Developer PIN" required style="background:#161820;border:1px solid #2C303D;color:#FFF;padding:10px;border-radius:5px;" />
+        <button type="submit" class="submit-btn">Unlock Developer Mode</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Photo Identify Modal (Simple Vision + Daily CNN) -->
+  <div id="visionModal" class="modal hidden" onclick="if(event.target.id==='visionModal') closeVisionModal()">
+    <div class="modal-content" style="max-width:560px;">
+      <div class="modal-header">
+        <div>
+          <span class="hero-kicker">DUAL VISION ENGINE</span>
+          <h2>Identify Object From Photo</h2>
+        </div>
+        <button onclick="closeVisionModal()">&times;</button>
+      </div>
+      <p style="font-size:0.82rem;color:#9CA3AF;margin-bottom:12px;">
+        Upload or take a photo of any car, engine, aircraft, or electronic device. Uses the daily CNN when available locally, or Simple Vision everywhere.
+      </p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
+        <label class="add-btn" style="cursor:pointer;">
+          &#128247; Choose / Take Photo
+          <input type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleVisionFileSelect(this)" />
+        </label>
+        <select id="visionEngineSelect" onchange="if(LAST_SCAN_DATA_URL) runVisionIdentify()" style="background:#161820;color:#FFF;border:1px solid #2C303D;padding:7px 10px;border-radius:5px;font-size:0.8rem;">
+          <option value="auto">Auto (CNN if ready, else Simple)</option>
+          <option value="simple">Simple Vision (Fast / Everywhere)</option>
+          <option value="cnn">CNN (Daily Trained Model)</option>
+        </select>
+      </div>
+      <img id="visionPreviewImg" class="hidden" alt="Uploaded preview" style="width:100%;max-height:200px;object-fit:contain;background:#0A0B0E;border:1px solid #262936;border-radius:6px;margin-bottom:12px;" />
+      <div id="visionResults"></div>
+    </div>
+  </div>
+
+  <!-- User Feedback Modal -->
+  <div id="feedbackModal" class="modal hidden" onclick="if(event.target.id==='feedbackModal') closeFeedbackModal()">
+    <div class="modal-content" style="max-width:580px;max-height:90vh;overflow-y:auto;">
+      <div class="modal-header">
+        <div>
+          <span class="hero-kicker">COMMUNITY &amp; TESTING</span>
+          <h2>Send Feedback</h2>
+        </div>
+        <div class="card-actions">
+          <span class="badge" id="fbSummaryBadge">0 Reviews</span>
+          <button onclick="closeFeedbackModal()">&times;</button>
+        </div>
+      </div>
+
+      <form onsubmit="submitFeedbackForm(event)" style="display:flex;flex-direction:column;gap:10px;margin-bottom:18px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="fbName" placeholder="Your Name (optional)" style="flex:1;min-width:160px;background:#161820;border:1px solid #2C303D;color:#FFF;padding:9px;border-radius:5px;" />
+          <select id="fbCategory" style="flex:1;min-width:150px;background:#161820;border:1px solid #2C303D;color:#FFF;padding:9px;border-radius:5px;">
+            <option value="Suggestion">Suggestion</option>
+            <option value="Object Request">Request New Object</option>
+            <option value="Accuracy">Fix Technical Detail</option>
+            <option value="Vision AI">Photo Recognition</option>
+            <option value="Bug">Bug Report</option>
+          </select>
+        </div>
+        <input type="text" id="fbObject" list="objectSuggestions" placeholder="Related Object (optional)" style="background:#161820;border:1px solid #2C303D;color:#FFF;padding:9px;border-radius:5px;" />
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:0.8rem;color:#9CA3AF;">Rating:</span>
+          <div id="fbStars" class="fb-stars">
+            <button type="button" onclick="setFbRating(1)">&#9733;</button>
+            <button type="button" onclick="setFbRating(2)">&#9733;</button>
+            <button type="button" onclick="setFbRating(3)">&#9733;</button>
+            <button type="button" onclick="setFbRating(4)">&#9733;</button>
+            <button type="button" onclick="setFbRating(5)" class="active">&#9733;</button>
+          </div>
+        </div>
+        <textarea id="fbMessage" rows="3" required placeholder="Share what you liked, an object to add, or an issue to improve..." style="background:#161820;border:1px solid #2C303D;color:#FFF;padding:9px;border-radius:5px;"></textarea>
+        <button type="submit" class="submit-btn">Submit Feedback</button>
+      </form>
+
+      <h3 style="margin-top:0;">Recent Feedback</h3>
+      <div id="fbListBox" class="fb-list"></div>
+    </div>
+  </div>
+
+  <!-- Component Breakdown & Buy Modal -->
+  <div id="partModal" class="modal hidden" onclick="if(event.target.id==='partModal') closeComponentModal()">
     <div class="modal-content" style="max-width:680px;" id="partModalBody"></div>
   </div>
 
-    <!-- Ctrl+K Command Palette -->
+  <!-- Ctrl+K Command Palette -->
   <div id="cmdPalette" class="cmd-overlay hidden" onclick="if(event.target.id==='cmdPalette') closeCommandPalette()">
     <div class="cmd-dialog" role="dialog" aria-label="Quick Command Palette">
       <div class="cmd-input-row">
         <span class="cmd-prompt">&gt;_</span>
-        <input type="text" id="cmdInput" placeholder="Jump to any object, alloy, or command (e.g., Fighter Jet, Titanium, Compare)..." autocomplete="off" />
+        <input type="text" id="cmdInput" placeholder="Jump to any object, alloy, or command..." autocomplete="off" />
         <kbd class="cmd-esc" onclick="closeCommandPalette()">ESC</kbd>
       </div>
       <div id="cmdList" class="cmd-list"></div>
@@ -207,10 +292,7 @@
     </div>
   </div>
 
-  <!-- Dedicated Print-Only Output Container -->
-  <div id="specPrintRoot"></div>
-
-    <!-- App Download & Install Modal -->
+  <!-- App Download & Install Modal -->
   <div id="installModal" class="modal hidden" onclick="if(event.target.id==='installModal') closeInstallModal()">
     <div class="modal-content" style="max-width:460px;">
       <div class="modal-header">
@@ -223,19 +305,15 @@
         </div>
         <button onclick="closeInstallModal()">&times;</button>
       </div>
-
       <div class="info-block" style="margin-bottom:12px;">
         <h4>App Package Details</h4>
-        <p>Includes full touch-gesture 3D viewer, mobile bottom navigation, and Offline Lite Mode with 6 built-in machines.</p>
+        <p>Includes 3D touch cutaway, camera object scan, mobile navigation, and Offline Lite Mode with 6 default machines.</p>
       </div>
-
       <div id="installStatusText" style="font-size:0.84rem;color:#E4E4E7;margin-bottom:8px;font-weight:600;"></div>
       <div class="align-progress-wrap" style="margin-bottom:14px;">
         <div class="align-progress-bar" id="installProgressBar" style="width:0%"></div>
       </div>
-
       <div id="installManualGuide" class="info-block hidden" style="margin-bottom:14px;border-left-color:#22C55E;"></div>
-
       <div class="card-actions" style="justify-content:flex-end;">
         <button class="btn-sm" onclick="closeInstallModal()">Later</button>
         <button class="add-btn" id="btnDownloadPkg" onclick="downloadAppPackage()">1. Download App Package</button>
@@ -244,22 +322,26 @@
     </div>
   </div>
 
-  <!-- Mobile Bottom App Navigation Bar (Visible on Phones) -->
+  <!-- Mobile Bottom Navigation Bar (Phones) -->
   <nav class="mobile-bottom-nav" aria-label="Mobile Navigation">
-    <button onclick="go('#home')" id="mobHome"><span>&#8962;</span><small>Explore</small></button>
-    <button onclick="go('#materials')" id="mobMat" class="offline-hide"><span>&#9883;</span><small>Lab</small></button>
-    <button onclick="openCommandPalette()" id="mobCmd"><span>&#128269;</span><small>Jump</small></button>
-    <button onclick="go('#compare')" id="mobCmp" class="offline-hide"><span>&#8644;</span><small>Compare</small></button>
-    <button onclick="openInstallModal()" id="mobApp"><span>&#8681;</span><small>App</small></button>
+    <button onclick="go('#home')"><span>&#8962;</span><small>Explore</small></button>
+    <button onclick="openVisionModal()" class="offline-hide"><span>&#128247;</span><small>Scan</small></button>
+    <button onclick="go('#materials')" class="offline-hide"><span>&#9883;</span><small>Lab</small></button>
+    <button onclick="openFeedbackModal()" class="offline-hide"><span>&#9993;</span><small>Feedback</small></button>
+    <button onclick="openInstallModal()"><span>&#8681;</span><small>App</small></button>
   </nav>
 
+  <div id="specPrintRoot"></div>
   <div id="toastContainer" class="toast-container"></div>
 
   <script src="icons.js"></script>
   <script src="part_images.js"></script>
   <script src="mfg_visuals.js"></script>
   <script src="killer_features.js"></script>
-  <script src="offline_guide.js"></script><script src="cmd_spec.js"></script><script src="install_app.js"></script>
+  <script src="offline_guide.js"></script>
+  <script src="cmd_spec.js"></script>
+  <script src="install_app.js"></script>
+  <script src="vision_feedback.js"></script>
   <script src="app.js"></script>
   <script src="alignment_pro.js"></script>
 </body>

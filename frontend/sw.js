@@ -1,4 +1,4 @@
-const CACHE_NAME = "innerforge-offline-v6";
+const CACHE_NAME = "innerforge-offline-v7";
 const APP_SHELL = [
   "/",
   "/index.html",
@@ -10,6 +10,7 @@ const APP_SHELL = [
   "/offline_guide.js",
   "/cmd_spec.js",
   "/install_app.js",
+  "/vision_feedback.js",
   "/app.js",
   "/alignment_pro.js",
   "/manifest.json",

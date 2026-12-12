@@ -12,15 +12,44 @@ if ROOT_DIR not in sys.path:
 
 from database.init_db import init_db, DB_PATH
 from models.km import clean_query, match_object
+from ml_vision.simple_vision import identify_image, save_confirmed_sample
+
+DEV_KEY = os.environ.get("INNERFORGE_DEV_KEY", "BATMAN2026")
 
 app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
-if not os.path.exists(DB_PATH):
-    init_db()
+
 
 def get_conn():
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
     return conn
+
+
+def ensure_tables():
+    if not os.path.exists(DB_PATH):
+        init_db()
+    conn = get_conn()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS USER_FEEDBACK (
+            feedback_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_name TEXT DEFAULT 'Anonymous',
+            rating INTEGER DEFAULT 5,
+            category TEXT DEFAULT 'General',
+            object_name TEXT DEFAULT '',
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+
+ensure_tables()
+
+
+def is_dev_request():
+    return request.headers.get("X-Dev-Key", "").strip() == DEV_KEY
+
 
 def safe_json(raw, default):
     if not raw:
@@ -29,6 +58,7 @@ def safe_json(raw, default):
         return json.loads(raw)
     except Exception:
         return default
+
 
 def fetch_all_objects():
     conn = get_conn()
@@ -79,6 +109,7 @@ def fetch_all_objects():
     conn.close()
     return results
 
+
 def log_search(search_text, matched_item):
     conn = get_conn()
     obj_id = matched_item["object_id"] if matched_item else None
@@ -90,12 +121,22 @@ def log_search(search_text, matched_item):
     conn.commit()
     conn.close()
 
+
 @app.route("/")
 @app.route("/search")
 @app.route("/history")
 @app.route("/report")
 def serve_spa():
     return send_from_directory(FRONTEND_DIR, "index.html")
+
+
+@app.route("/api/dev/verify", methods=["POST"])
+def api_dev_verify():
+    data = request.get_json(force=True) or {}
+    if str(data.get("key", "")).strip() == DEV_KEY:
+        return jsonify({"authorized": True})
+    return jsonify({"authorized": False, "error": "Invalid developer key."}), 403
+
 
 @app.route("/api/search")
 def api_search():
@@ -127,6 +168,7 @@ def api_search():
     ]
     return jsonify({"results": related or [matched], "query": cleaned, "not_found": False})
 
+
 @app.route("/api/material")
 def api_material():
     mat = request.args.get("m", "").strip().lower()
@@ -140,12 +182,91 @@ def api_material():
     ]
     return jsonify({"results": hits, "material": mat, "count": len(hits)})
 
+
+@app.route("/api/identify", methods=["POST"])
+def api_identify():
+    data = request.get_json(force=True) or {}
+    img_data = data.get("image_data", "")
+    engine = data.get("engine", "auto")
+    if not img_data:
+        return jsonify({"error": "No image provided."}), 400
+    try:
+        out = identify_image(img_data, engine=engine)
+        out["cnn_available"] = os.path.exists(os.path.join(ROOT_DIR, "ml_vision", "innerforge_cnn.pth"))
+        return jsonify(out)
+    except Exception as e:
+        return jsonify({"error": f"Could not process image: {e}"}), 400
+
+
+@app.route("/api/identify/confirm", methods=["POST"])
+def api_identify_confirm():
+    if not is_dev_request():
+        return jsonify({"error": "Developer authorization required to modify training dataset."}), 403
+    data = request.get_json(force=True) or {}
+    img_data = data.get("image_data", "")
+    obj_name = (data.get("object_name") or "").strip()
+    if not img_data or not obj_name:
+        return jsonify({"error": "Missing image or object name."}), 400
+    try:
+        save_confirmed_sample(img_data, obj_name)
+        return jsonify({"status": "saved", "message": f"Saved photo to '{obj_name}' training dataset & refreshed Simple Vision."})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 400
+
+
+@app.route("/api/feedback", methods=["GET", "POST"])
+def api_feedback():
+    conn = get_conn()
+    if request.method == "POST":
+        data = request.get_json(force=True) or {}
+        msg = (data.get("message") or "").strip()
+        if not msg or len(msg) < 3:
+            conn.close()
+            return jsonify({"error": "Please enter a brief feedback message."}), 400
+        user_name = (data.get("user_name") or "Anonymous").strip()[:60]
+        rating = max(1, min(5, int(data.get("rating") or 5)))
+        category = (data.get("category") or "General").strip()[:40]
+        obj_name = (data.get("object_name") or "").strip()[:80]
+        cur = conn.cursor()
+        cur.execute(
+            "INSERT INTO USER_FEEDBACK (user_name, rating, category, object_name, message, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (user_name, rating, category, obj_name, msg[:800], datetime.now().strftime("%Y-%m-%d %H:%M:%S"))
+        )
+        fb_id = cur.lastrowid
+        conn.commit()
+        conn.close()
+        return jsonify({"status": "saved", "feedback_id": fb_id}), 201
+
+    rows = conn.execute("SELECT * FROM USER_FEEDBACK ORDER BY feedback_id DESC LIMIT 60").fetchall()
+    avg_row = conn.execute("SELECT COUNT(*) as cnt, AVG(rating) as avg_rating FROM USER_FEEDBACK").fetchone()
+    conn.close()
+    return jsonify({
+        "count": avg_row["cnt"],
+        "avg_rating": round(avg_row["avg_rating"] or 0, 1),
+        "items": [dict(r) for r in rows]
+    })
+
+
+@app.route("/api/feedback/<int:fb_id>", methods=["DELETE"])
+def api_feedback_delete(fb_id):
+    if not is_dev_request():
+        return jsonify({"error": "Developer authorization required."}), 403
+    conn = get_conn()
+    cur = conn.execute("DELETE FROM USER_FEEDBACK WHERE feedback_id = ?", (fb_id,))
+    conn.commit()
+    conn.close()
+    if cur.rowcount == 0:
+        return jsonify({"error": "Feedback not found."}), 404
+    return jsonify({"status": "deleted", "feedback_id": fb_id})
+
+
 @app.route("/api/stats")
 def api_stats():
     conn = get_conn()
     total_objects = conn.execute("SELECT COUNT(*) FROM OBJECT_KNOWLEDGE").fetchone()[0]
     total_components = conn.execute("SELECT COUNT(*) FROM OBJECT_COMPONENTS").fetchone()[0]
     total_searches = conn.execute("SELECT COUNT(*) FROM SEARCH_LOG").fetchone()[0]
+    total_feedback = conn.execute("SELECT COUNT(*) FROM USER_FEEDBACK").fetchone()[0]
     cat_rows = conn.execute(
         "SELECT category, COUNT(*) as count FROM OBJECT_KNOWLEDGE GROUP BY category ORDER BY count DESC"
     ).fetchall()
@@ -157,14 +278,19 @@ def api_stats():
         "total_objects": total_objects,
         "total_components": total_components,
         "total_searches": total_searches,
+        "total_feedback": total_feedback,
         "categories": [dict(r) for r in cat_rows],
         "top_searches": [dict(r) for r in top_rows]
     })
+
 
 @app.route("/api/history", methods=["GET", "DELETE"])
 def api_history():
     conn = get_conn()
     if request.method == "DELETE":
+        if not is_dev_request():
+            conn.close()
+            return jsonify({"error": "Developer authorization required."}), 403
         conn.execute("DELETE FROM SEARCH_LOG")
         conn.commit()
         conn.close()
@@ -175,8 +301,11 @@ def api_history():
     conn.close()
     return jsonify({"history": [dict(r) for r in rows]})
 
+
 @app.route("/api/add", methods=["POST"])
 def api_add():
+    if not is_dev_request():
+        return jsonify({"error": "Developer authorization required to add objects."}), 403
     data = request.get_json(force=True)
     name, err = clean_query(data.get("name", ""))
     if err:
@@ -212,8 +341,11 @@ def api_add():
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
+
 @app.route("/api/update/<int:obj_id>", methods=["PUT"])
 def api_update(obj_id):
+    if not is_dev_request():
+        return jsonify({"error": "Developer authorization required to edit objects."}), 403
     data = request.get_json(force=True)
     name, err = clean_query(data.get("name", ""))
     if err:
@@ -252,8 +384,11 @@ def api_update(obj_id):
     except Exception as e:
         return jsonify({"error": str(e)}), 400
 
+
 @app.route("/api/delete/<int:obj_id>", methods=["DELETE"])
 def api_delete(obj_id):
+    if not is_dev_request():
+        return jsonify({"error": "Developer authorization required to delete objects."}), 403
     conn = get_conn()
     conn.execute("DELETE FROM OBJECT_COMPONENTS WHERE object_id = ?", (obj_id,))
     cur = conn.execute("DELETE FROM OBJECT_KNOWLEDGE WHERE object_id = ?", (obj_id,))
@@ -263,6 +398,7 @@ def api_delete(obj_id):
         return jsonify({"error": "Object not found"}), 404
     return jsonify({"status": "deleted", "object_id": obj_id})
 
+
 if __name__ == "__main__":
-    init_db()
+    ensure_tables()
     app.run(host="127.0.0.1", port=5000)
