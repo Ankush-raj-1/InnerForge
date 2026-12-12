@@ -314,9 +314,7 @@ function renderObjectPage(obj) {
         </div>
       </div>
 
-      ${quizHtml}
-    </div>
-  `;
+      ${quizHtml}${typeof buildObjectBottomFeedbackHtml === "function" ? buildObjectBottomFeedbackHtml(obj.name) : ""}</div>`;
   initWhatIfDefaults(obj);
 }
 
@@ -669,7 +667,7 @@ async function deleteObject(id, name) {
   }
 }
 
-function openEditModal(id) {
+function openEditModal(id) { if (!isDevMode()) { showToast("Developer mode required.", true); return; }
   const obj = ALL_OBJECTS.find(o => o.object_id === id);
   if (!obj) return;
   document.getElementById("modalTitle").textContent = `Edit: ${obj.name}`;

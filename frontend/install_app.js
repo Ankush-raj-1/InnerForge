@@ -107,7 +107,7 @@ async function downloadAppPackage() {
   statusEl.textContent = "Downloading app files & offline cache...";
 
   try {
-    const cache = ("caches" in window) ? await caches.open("innerforge-offline-v7") : null;
+    const cache = ("caches" in window) ? await caches.open("innerforge-offline-v8") : null;
     for (let i = 0; i < PACKAGE_FILES.length; i++) {
       const url = PACKAGE_FILES[i];
       if (cache) {

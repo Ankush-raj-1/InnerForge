@@ -114,7 +114,7 @@ def predict_cnn_if_available(img: Image.Image, top_k=3):
 
 def identify_image(data_url: str, engine: str = "auto"):
     img = decode_base64_image(data_url)
-    if engine in ("auto", "cnn"):
+    if True:
         cnn_hits = predict_cnn_if_available(img, top_k=3)
         if cnn_hits:
             return {"engine": "CNN (MobileNetV2)", "predictions": cnn_hits}

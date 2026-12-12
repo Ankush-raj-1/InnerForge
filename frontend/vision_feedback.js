@@ -137,8 +137,7 @@ async function runVisionIdentify() {
     return;
   }
   const out = document.getElementById("visionResults");
-  const engineSel = document.getElementById("visionEngineSelect");
-  const engine = engineSel ? engineSel.value : "auto";
+  const engine = "auto";
   out.innerHTML = `<p style="color:#E5A00D;font-size:0.86rem;">Analyzing image...</p>`;
 
   try {
@@ -309,3 +308,62 @@ async function deleteFeedbackItem(id) {
 document.addEventListener("DOMContentLoaded", () => {
   applyDevModeUI();
 });
+
+function buildObjectBottomFeedbackHtml(objName) {
+  const safeName = escAttr(objName);
+  return `
+    <div class="obj-bottom-feedback" id="objBottomFeedback">
+      <div class="card-header" style="margin-bottom:10px;padding-bottom:8px;">
+        <div>
+          <span class="hero-kicker">OBJECT FEEDBACK</span>
+          <h3 style="margin:2px 0 0;color:#FFF;text-transform:none;letter-spacing:0;font-size:1.05rem;">Feedback on ${objName}</h3>
+        </div>
+        <span class="badge">BOTTOM OF PAGE</span>
+      </div>
+      <form onsubmit="submitInlineObjectFeedback(event, '${safeName}')" style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="text" id="inlineFbName" placeholder="Your Name (optional)" style="flex:1;min-width:160px;background:#161820;border:1px solid #2C303D;color:#FFF;padding:8px;border-radius:5px;" />
+          <select id="inlineFbRating" style="background:#161820;border:1px solid #2C303D;color:#FFF;padding:8px;border-radius:5px;">
+            <option value="5">5 - Excellent</option>
+            <option value="4">4 - Good</option>
+            <option value="3">3 - Average</option>
+            <option value="2">2 - Needs Work</option>
+            <option value="1">1 - Poor</option>
+          </select>
+        </div>
+        <textarea id="inlineFbMsg" rows="2" required placeholder="Write feedback about ${safeName}..." style="background:#161820;border:1px solid #2C303D;color:#FFF;padding:8px;border-radius:5px;"></textarea>
+        <div><button type="submit" class="add-btn">Send Object Feedback</button></div>
+      </form>
+    </div>
+  `;
+}
+
+async function submitInlineObjectFeedback(e, objName) {
+  e.preventDefault();
+  const msgEl = document.getElementById("inlineFbMsg");
+  const nameEl = document.getElementById("inlineFbName");
+  const rateEl = document.getElementById("inlineFbRating");
+  const message = (msgEl ? msgEl.value : "").trim();
+  if (!message) return;
+  try {
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        user_name: (nameEl && nameEl.value.trim()) || "Anonymous",
+        category: "Object Review",
+        object_name: objName,
+        rating: Number((rateEl && rateEl.value) || 5),
+        message
+      })
+    });
+    if (res.ok) {
+      if (msgEl) msgEl.value = "";
+      showToast("Object feedback saved.");
+    } else {
+      showToast("Could not save feedback.", true);
+    }
+  } catch {
+    showToast("Server unreachable.", true);
+  }
+}

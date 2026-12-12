@@ -149,6 +149,8 @@ function syncOfflineObjects() {
 }
 
 function enableOfflineLiteMode(autoTriggered = false) {
+  const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  if (!isStandalone) return;
   OFFLINE_LITE = true;
   document.body.classList.add("offline-lite");
   const banner = document.getElementById("offlineBanner");

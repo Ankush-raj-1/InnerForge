@@ -662,3 +662,6 @@ body.dev-mode .dev-only-block { display: block !important; }
   .object-grid { grid-template-columns: 1fr; }
   .modal-content { max-height: 90vh; overflow-y: auto; }
 }
+
+.obj-bottom-feedback { margin-top: 22px; padding-top: 16px; border-top: 1px solid #252935; }
+
