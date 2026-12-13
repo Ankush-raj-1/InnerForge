@@ -14,8 +14,6 @@ from database.init_db import init_db, DB_PATH
 from models.km import clean_query, match_object
 from ml_vision.simple_vision import identify_image, save_confirmed_sample
 
-DEV_KEY = os.environ.get("INNERFORGE_DEV_KEY", "BATMAN2026")
-
 app = Flask(__name__, static_folder=FRONTEND_DIR, static_url_path="")
 
 
@@ -47,8 +45,16 @@ def ensure_tables():
 ensure_tables()
 
 
+# === INNERFORGE_LOCAL_DEV_ONLY ===
 def is_dev_request():
-    return request.headers.get("X-Dev-Key", "").strip() == DEV_KEY
+    """Web Dev Mode is permanently disabled. Mutations work ONLY from your local dev machine."""
+    if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID"):
+        return False
+    if os.environ.get("INNERFORGE_LOCAL_DEV", "0") != "1":
+        return False
+    if request.headers.get("X-Forwarded-For"):
+        return False
+    return request.remote_addr in ("127.0.0.1", "::1", "localhost")
 
 
 def safe_json(raw, default):
@@ -398,6 +404,163 @@ def api_delete(obj_id):
         return jsonify({"error": "Object not found"}), 404
     return jsonify({"status": "deleted", "object_id": obj_id})
 
+# === INNERFORGE_FULL_HARDENING_V3 ===
+import time as _sec_time
+import html as _sec_html
+import json as _sec_json
+from collections import defaultdict as _sec_dd
+
+try:
+    from PIL import Image as _SecPILImage
+    _SecPILImage.MAX_IMAGE_PIXELS = 12_000_000
+except Exception:
+    pass
+
+try:
+    from cloud_store import (
+        init_and_hydrate as _cloud_init,
+        mirror_latest_feedback as _cloud_fb,
+        mirror_latest_search as _cloud_search,
+        is_cloud_db_active as _cloud_active,
+    )
+except Exception:
+    try:
+        from python_service.cloud_store import (
+            init_and_hydrate as _cloud_init,
+            mirror_latest_feedback as _cloud_fb,
+            mirror_latest_search as _cloud_search,
+            is_cloud_db_active as _cloud_active,
+        )
+    except Exception:
+        _cloud_init = lambda p: False
+        _cloud_fb = lambda p: None
+        _cloud_search = lambda p: None
+        _cloud_active = lambda: False
+
+app.config["MAX_CONTENT_LENGTH"] = 4 * 1024 * 1024  # 4 MB max request payload
+_RATE_BUCKETS = _sec_dd(list)
+_LAST_PRUNE = 0.0
+
+def _get_sqlite_path():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "innerforge.db")
+
+try:
+    _cloud_init(_get_sqlite_path())
+except Exception:
+    pass
+
+def _check_rate_limit(bucket: str, limit: int, window_sec: int) -> bool:
+    global _LAST_PRUNE
+    now = _sec_time.time()
+    if (now - _LAST_PRUNE) > 600:
+        for k in list(_RATE_BUCKETS.keys()):
+            _RATE_BUCKETS[k] = [t for t in _RATE_BUCKETS[k] if (now - t) < 600]
+            if not _RATE_BUCKETS[k]:
+                del _RATE_BUCKETS[k]
+        _LAST_PRUNE = now
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "unknown").split(",")[0].strip()
+    key = f"{bucket}:{ip}"
+    hits = [t for t in _RATE_BUCKETS[key] if (now - t) < window_sec]
+    if len(hits) >= limit:
+        _RATE_BUCKETS[key] = hits
+        return False
+    hits.append(now)
+    _RATE_BUCKETS[key] = hits
+    return True
+
+@app.route("/api/health", methods=["GET"])
+def api_health():
+    obj_cnt = 0
+    try:
+        c = get_conn()
+        obj_cnt = c.execute("SELECT COUNT(*) FROM OBJECT_KNOWLEDGE").fetchone()[0]
+        c.close()
+    except Exception:
+        pass
+    vision = "Simple Vision Engine"
+    try:
+        root_d = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        if os.path.exists(os.path.join(root_d, "ml_vision", "innerforge_cnn.pth")):
+            vision = "CNN (MobileNetV2 PyTorch)"
+        elif os.path.exists(os.path.join(root_d, "ml_vision", "innerforge_cnn.onnx")):
+            vision = "CNN (MobileNetV2 ONNX)"
+    except Exception:
+        pass
+    return jsonify({
+        "status": "ok",
+        "objects": obj_cnt,
+        "database": "postgresql+sqlite" if _cloud_active() else "sqlite",
+        "vision_engine": vision,
+        "web_dev_mode": "disabled"
+    })
+
+@app.before_request
+def _innerforge_security_gate():
+    # Permanently disable web Dev Mode verification & endpoints
+    if request.path.startswith("/api/dev/"):
+        return jsonify({"error": "Developer mode is disabled on the public website."}), 403
+
+    # Rate limit & validate public feedback submissions
+    if request.path == "/api/feedback" and request.method == "POST":
+        if not _check_rate_limit("feedback", limit=5, window_sec=600):
+            return jsonify({"error": "Too many feedback submissions. Please try again in a few minutes."}), 429
+        payload = request.get_json(silent=True) or {}
+        uname = str(payload.get("user_name", "Anonymous")).strip()
+        msg = str(payload.get("message", "")).strip()
+        if not msg:
+            return jsonify({"error": "Feedback message cannot be empty."}), 400
+        if len(uname) > 60 or len(msg) > 800:
+            return jsonify({"error": "Input exceeds maximum length (name <= 60, message <= 800)."}), 400
+        low = (uname + " " + msg).lower()
+        if any(bad in low for bad in ("<script", "</script", "javascript:", "onerror=", "onload=")):
+            return jsonify({"error": "HTML/script tags are not permitted in feedback."}), 400
+
+    # Rate limit photo scans
+    if request.path == "/api/identify" and request.method == "POST":
+        if not _check_rate_limit("identify", limit=15, window_sec=60):
+            return jsonify({"error": "Photo scan rate limit reached. Please wait a minute."}), 429
+
+@app.after_request
+def _innerforge_post_security(resp):
+    # Escape user-generated feedback fields on GET /api/feedback (defense-in-depth XSS guard)
+    if request.path == "/api/feedback" and request.method == "GET" and resp.status_code == 200 and resp.is_json:
+        try:
+            body = _sec_json.loads(resp.get_data(as_text=True))
+            items = body.get("feedback") if isinstance(body, dict) else (body if isinstance(body, list) else [])
+            if isinstance(items, list):
+                for it in items:
+                    if isinstance(it, dict):
+                        for fld in ("user_name", "category", "object_name", "message"):
+                            if fld in it and isinstance(it[fld], str):
+                                it[fld] = _sec_html.escape(it[fld], quote=True)
+                resp.set_data(_sec_json.dumps(body))
+        except Exception:
+            pass
+
+    # Mirror successful writes to persistent Postgres if DATABASE_URL is configured
+    if _cloud_active() and resp.status_code in (200, 201):
+        if request.path == "/api/feedback" and request.method == "POST":
+            _cloud_fb(_get_sqlite_path())
+        elif request.path == "/api/search" and request.args.get("q", "").strip():
+            _cloud_search(_get_sqlite_path())
+
+    # Browser hardening headers
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    resp.headers["Permissions-Policy"] = "geolocation=(), microphone=(), payment=()"
+    if os.environ.get("RENDER"):
+        resp.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    return resp
+
+@app.errorhandler(413)
+def _err_too_large(_e):
+    return jsonify({"error": "Uploaded payload exceeds 4 MB safety limit."}), 413
+
+@app.errorhandler(500)
+def _err_internal(_e):
+    return jsonify({"error": "Internal server error."}), 500
+# === END INNERFORGE_FULL_HARDENING_V3 ===
 
 if __name__ == "__main__":
     ensure_tables()

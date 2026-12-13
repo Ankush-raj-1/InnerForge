@@ -1,4 +1,4 @@
-const CACHE_NAME = "innerforge-offline-v9";
+const CACHE_NAME = "innerforge-offline-v11";
 const APP_SHELL = [
   "/",
   "/index.html",

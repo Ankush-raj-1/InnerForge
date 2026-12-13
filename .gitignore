@@ -10,3 +10,6 @@ package-lock.json
 ml_vision/innerforge_cnn.pth
 ml_vision/training.log
 
+
+# Local-only developer CLI (never deployed to public web)
+dev_tools.py

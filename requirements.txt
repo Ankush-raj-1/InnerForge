@@ -2,3 +2,5 @@ flask
 gunicorn
 pillow
 numpy
+psycopg2-binary
+onnxruntime

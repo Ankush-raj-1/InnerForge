@@ -129,3 +129,20 @@ def save_confirmed_sample(data_url: str, object_name: str):
     img.resize((384, 384), Image.Resampling.LANCZOS).save(out_file, "JPEG", quality=88)
     build_simple_index()
     return out_file
+
+# === INNERFORGE_ONNX_CASCADE ===
+_orig_identify_image_v1 = identify_image
+
+def identify_image(data_url: str, engine: str = "auto"):
+    try:
+        res = _orig_identify_image_v1(data_url, engine=engine)
+        if isinstance(res, dict) and "CNN" in str(res.get("engine", "")):
+            return res
+        from ml_vision.onnx_vision import predict_onnx_if_available
+        img = decode_base64_image(data_url)
+        onnx_hits = predict_onnx_if_available(img, top_k=3)
+        if onnx_hits:
+            return {"engine": "CNN (MobileNetV2 ONNX)", "predictions": onnx_hits}
+        return res
+    except Exception:
+        return _orig_identify_image_v1(data_url, engine=engine)

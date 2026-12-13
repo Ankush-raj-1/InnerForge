@@ -1,0 +1,61 @@
+name: InnerForge Security & Integrity CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Install dependencies
+        run: pip install flask pillow numpy
+
+      - name: Compile Java HTTP Gateway
+        run: javac java_backend/InnerForgeServer.java
+
+      - name: Python Syntax & Security Audit
+        run: |
+          python -m py_compile python_service/app.py python_service/cloud_store.py models/km.py ml_vision/simple_vision.py ml_vision/onnx_vision.py
+          python - << 'EOF'
+          import os, sys, sqlite3
+          # 1. Ensure no hardcoded secret remains in app.py
+          app_src = open("python_service/app.py", encoding="utf-8").read()
+          assert "BATMAN2026" not in app_src, "Hardcoded DEV_KEY still present!"
+          # 2. Ensure SQLite catalog has all 48+ objects & 4 tables
+          conn = sqlite3.connect("python_service/innerforge.db")
+          cnt = conn.execute("SELECT COUNT(*) FROM OBJECT_KNOWLEDGE").fetchone()[0]
+          assert cnt >= 48, f"Expected >=48 objects, got {cnt}"
+          conn.close()
+          # 3. Verify Flask endpoints & HTTP 403 public lockdowns
+          sys.path.insert(0, os.path.abspath("python_service"))
+          sys.path.insert(0, os.path.abspath("."))
+          import app as flask_mod
+          client = flask_mod.app.test_client()
+          h = client.get("/api/health")
+          assert h.status_code == 200 and h.get_json()["web_dev_mode"] == "disabled"
+          assert h.headers.get("X-Content-Type-Options") == "nosniff"
+          assert h.headers.get("X-Frame-Options") == "DENY"
+          assert client.post("/api/dev/verify", json={"key": "BATMAN2026"}).status_code == 403
+          assert client.delete("/api/delete/1").status_code == 403
+          assert client.post("/api/add", json={"object_name": "Hack"}).status_code == 403
+          assert client.post("/api/feedback", json={"user_name": "Bot", "message": "<script>alert(1)</script>"}).status_code == 400
+          assert client.get("/api/search?q=V8").status_code == 200
+          assert client.get("/api/search?q=%20%20").status_code == 400
+          print(f"CI PASSED: {cnt} objects verified, all public mutations locked (HTTP 403), headers & XSS guards active.")
+          EOF
