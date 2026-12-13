@@ -47,15 +47,7 @@ ensure_tables()
 
 # === INNERFORGE_LOCAL_DEV_ONLY ===
 def is_dev_request():
-    """Web Dev Mode is permanently disabled. Mutations work ONLY from your local dev machine."""
-    if os.environ.get("RENDER") or os.environ.get("RENDER_SERVICE_ID"):
-        return False
-    if os.environ.get("INNERFORGE_LOCAL_DEV", "0") != "1":
-        return False
-    if request.headers.get("X-Forwarded-For"):
-        return False
-    return request.remote_addr in ("127.0.0.1", "::1", "localhost")
-
+    return (not os.environ.get('RENDER')) and os.environ.get('INNERFORGE_LOCAL_DEV') == '1' and request.remote_addr in ('127.0.0.1','::1')
 
 def safe_json(raw, default):
     if not raw:

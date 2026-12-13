@@ -406,3 +406,6 @@ async function submitInlineObjectFeedback(e, objName) {
     window.openEditModal = function () {};
     window.deleteObject = function () {};
 })();
+
+(function(){localStorage.removeItem('if_dev_key');window.openDevModal=window.toggleDevMode=window.openEditModal=window.deleteObject=function(){};document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('#devModeBtn,#openModalBtn,.dev-only').forEach(e=>e.remove()));})();
+

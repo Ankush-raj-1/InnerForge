@@ -668,3 +668,6 @@ html, body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transp
 
 /* LOCKED_NO_WEB_DEV */
 .dev-only, .dev-only-block, #devModeBtn, #openModalBtn { display: none !important; }
+
+.dev-only, .dev-only-block, #devModeBtn, #openModalBtn, #devModal { display: none !important; }
+
