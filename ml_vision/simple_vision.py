@@ -1,3 +1,4 @@
+import time
 """
 InnerForge Pretrained ONNX MobileNetV2 Vision Engine (Runs on Laptop & Render 512 MB RAM).
 Combines:
@@ -291,3 +292,22 @@ def identify_image(data_url: str, engine: str = "auto", top_k: int = 3):
         "message": msg,
         "predictions": preds,
     }
+
+def save_confirmed_sample(data_url: str, object_name: str):
+    """Save a developer-confirmed photo sample for local dataset expansion and reset ONNX cache."""
+    global _CATALOG_CACHE
+    slug = re.sub(r"[^a-z0-9]+", "_", str(object_name).lower()).strip("_") or "sample"
+    ds_dir = os.path.join(ROOT_DIR, "ml_vision", "dataset", slug)
+    os.makedirs(ds_dir, exist_ok=True)
+    img = decode_base64_image(data_url)
+    img.thumbnail((640, 640))
+    fname = f"confirmed_{int(time.time() * 1000)}.jpg"
+    out_p = os.path.join(ds_dir, fname)
+    img.save(out_p, "JPEG", quality=90)
+    _CATALOG_CACHE = None
+    if os.path.exists(CACHE_PATH):
+        try:
+            os.remove(CACHE_PATH)
+        except Exception:
+            pass
+    return {"saved": True, "path": out_p, "object_name": object_name}
