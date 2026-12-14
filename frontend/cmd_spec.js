@@ -94,7 +94,7 @@ function buildCommandCandidates(rawQuery) {
     { title: "Compare Two Objects", meta: "Side-by-side material diff & trade-offs", badge: "NAV", show: !offline, run: () => go("#compare") },
     { title: "Database Stats & Export", meta: "View counts and export JSON / CSV", badge: "NAV", show: !offline, run: () => go("#dashboard") },
     { title: "Search History", meta: "Review and re-open past searches", badge: "NAV", show: !offline, run: () => go("#history") },
-    { title: "Add New Object", meta: "Create a custom entry in SQLite", badge: "ACTION", show: !offline, run: () => { const b = document.getElementById("openModalBtn"); if (b) b.click(); } },
+    { title: "Add New Object", meta: "Create a custom entry in SQLite", badge: "ACTION", show: !offline, run: () => { const b = document.getElementById("openModalBtn"); if (b) b?.click(); } },
     { title: offline ? "Reconnect Online Mode" : "Switch to Offline Lite Mode", meta: offline ? "Restore all 48 objects and tools" : "Test offline fallback with 6 default objects", badge: "MODE", show: true, run: () => toggleOfflineDemo() }
   ];
 
@@ -379,3 +379,15 @@ document.addEventListener("input", (e) => {
     renderCommandResults(e.target.value);
   }
 });
+
+// === DISABLE_CMD_PALETTE_V13 ===
+(function () {
+    window.openCommandPalette = function () {};
+    window.closeCommandPalette = function () {};
+    window.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+        }
+    }, true);
+})();

@@ -11,13 +11,23 @@
   <meta name="apple-mobile-web-app-title" content="InnerForge" />
   <link rel="apple-touch-icon" href="/assets/icon-192.png" />
   <link rel="icon" href="/assets/icon-192.png" type="image/png" />
-  <link rel="stylesheet" href="style.css?v=12" />
-<script>
+  <link rel="stylesheet" href="style.css?v=13" />
+<script id="if-boot-guard">
+window.__ifErrors = [];
+window.addEventListener("error", function (e) {
+  window.__ifErrors.push((e.filename || "") + ":" + (e.lineno || 0) + " " + (e.message || e));
+});
+window.addEventListener("unhandledrejection", function (e) {
+  window.__ifErrors.push("PromiseRejection: " + (e.reason && e.reason.message ? e.reason.message : String(e.reason)));
+});
+window.openInstallModal = window.closeInstallModal = function () {};
+window.openDevModal = window.toggleDevMode = window.openEditModal = window.deleteObject = function () {};
+window.openCommandPalette = window.closeCommandPalette = function () {};
 if ("serviceWorker" in navigator) {
-  navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
+  navigator.serviceWorker.getRegistrations().then(function (rs) { rs.forEach(function (r) { r.unregister(); }); });
 }
 if ("caches" in window) {
-  caches.keys().then(ks => ks.forEach(k => caches.delete(k)));
+  caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
 }
 </script>
 </head>
@@ -45,13 +55,10 @@ if ("caches" in window) {
     <div class="nav-links">
       <button class="nav-btn active" id="navHome" onclick="go('#home')">Explore</button>
       <button class="nav-btn" id="navMaterials" onclick="go('#materials')">Lab</button>
-      <button class="nav-btn" id="navCompare" onclick="go('#compare')">Compare</button>
       <button class="nav-btn" id="navDashboard" onclick="go('#dashboard')">Stats</button>
       <button class="nav-btn" id="navHistory" onclick="go('#history')">History</button>
       <button class="nav-btn offline-hide" onclick="openVisionModal()">Scan Photo</button>
       <button class="nav-btn offline-hide" onclick="openFeedbackModal()">Feedback</button>
-      <button class="nav-btn cmd-trigger" id="cmdOpenBtn" onclick="openCommandPalette()" title="Quick Jump (Ctrl+K)">Jump <kbd>Ctrl+K</kbd></button>
-      
       </div>
   </nav>
 
@@ -108,7 +115,7 @@ if ("caches" in window) {
           <select id="cmpA"></select>
           <span class="vs-badge">VS</span>
           <select id="cmpB"></select>
-          <button class="add-btn" onclick="runComparison()">Compare</button>
+          
         </div>
         <div id="compareOutput" class="compare-grid"></div>
       </div>
@@ -187,13 +194,13 @@ if ("caches" in window) {
     <div class="modal-content" style="max-width:560px;">
       <div class="modal-header">
         <div>
-          <span class="hero-kicker">DUAL VISION ENGINE</span>
+          <span class="hero-kicker">NEURAL VISION ENGINE</span>
           <h2>Identify Object From Photo</h2>
         </div>
         <button onclick="closeVisionModal()">&times;</button>
       </div>
       <p style="font-size:0.82rem;color:#9CA3AF;margin-bottom:12px;">
-        Upload or take a photo of any car, engine, aircraft, or electronic device. Uses the daily CNN when available locally, or Simple Vision everywhere.
+        Upload or take a photo of any car, engine, aircraft, or electronic device. Powered by Pretrained MobileNetV2 ONNX neural recognition across all 48 hardware objects.
       </p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;">
         <label class="add-btn" style="cursor:pointer;">
@@ -334,12 +341,12 @@ if ("caches" in window) {
   <div id="toastContainer" class="toast-container"></div>
 
   <script src="icons.js"></script>
-  <script src="part_images.js"></script>
-  <script src="mfg_visuals.js"></script>
-  <script src="killer_features.js?v=12"></script>
-  <script src="cmd_spec.js?v=12"></script>
-  <script src="vision_feedback.js?v=12"></script>
-  <script src="app.js?v=12"></script>
-  <script src="alignment_pro.js?v=12"></script>
+  <script src="part_images.js?v=13"></script>
+  <script src="mfg_visuals.js?v=13"></script>
+  <script src="killer_features.js?v=13"></script>
+  <script src="cmd_spec.js?v=13"></script>
+  <script src="vision_feedback.js?v=13"></script>
+  <script src="app.js?v=13"></script>
+  <script src="alignment_pro.js?v=13"></script>
 </body>
 </html>

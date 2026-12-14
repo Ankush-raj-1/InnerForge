@@ -674,7 +674,7 @@ html, body { overscroll-behavior-y: contain; -webkit-tap-highlight-color: transp
 
 /* LOCKED_WEBSITE_ONLY_V12 */
 .dev-only, .dev-only-block, #devModeBtn, #openModalBtn, #devModal,
-#getAppBtn, #installAppBtn, #installModal,
+#getAppBtn, #installAppBtn, #installModal, #compareBtn, #cmdPaletteBtn, #jumpBtn, #cmdPaletteOverlay, #cmdModal,
 .mobile-bottom-nav, .mob-bottom-nav, .bottom-nav, #mobileBottomNav {
     display: none !important;
 }

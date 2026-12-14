@@ -22,8 +22,8 @@ function applyDevModeUI() {
   document.body.classList.toggle("dev-mode", active);
   const btn = document.getElementById("devModeBtn");
   if (btn) {
-    btn.textContent = active ? "Dev: ON" : "Dev";
-    btn.classList.toggle("active", active);
+    if (btn) btn.textContent = active ? "Dev: ON" : "Dev";
+    btn?.classList.toggle("active", active);
   }
 }
 
@@ -375,25 +375,40 @@ async function submitInlineObjectFeedback(e, objName) {
         sessionStorage.removeItem("if_dev_key");
         if (document.body) document.body.classList.remove("dev-mode");
     } catch (e) {}
+
     const scrubUI = () => {
         if (document.body) document.body.classList.remove("dev-mode");
         document.querySelectorAll(
             "#devModeBtn, #openModalBtn, #devModal, #getAppBtn, #installAppBtn, #installModal, " +
+            "#compareBtn, #cmdPaletteBtn, #jumpBtn, #cmdPaletteOverlay, #cmdModal, " +
             ".dev-only, .dev-only-block, .mobile-bottom-nav, .mob-bottom-nav, .bottom-nav, #mobileBottomNav, [data-dev-btn]"
         ).forEach(el => el.remove());
+
         document.querySelectorAll("header button, nav button, header a, nav a").forEach(btn => {
-            const t = (btn.textContent || "").trim();
-            if (t === "Dev" || t === "Get App" || t === "Install App") btn.remove();
+            const t = (btn.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
+            if (["dev", "get app", "install app", "compare", "jump ctrl+k", "jump"].includes(t)) {
+                btn.remove();
+            }
         });
+
+        if (window.location.hash && window.location.hash.toLowerCase().startsWith("#compare")) {
+            window.location.hash = "#home";
+        }
     };
+
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scrubUI);
     else scrubUI();
     window.addEventListener("hashchange", () => setTimeout(scrubUI, 30));
     setTimeout(scrubUI, 350);
+
     window.addEventListener("keydown", function (e) {
         if (e.ctrlKey && e.shiftKey && (e.key === "D" || e.key === "d")) {
             e.preventDefault(); e.stopImmediatePropagation();
         }
+        if ((e.ctrlKey || e.metaKey) && (e.key === "k" || e.key === "K")) {
+            e.preventDefault(); e.stopImmediatePropagation();
+        }
     }, true);
-    window.openDevModal = window.toggleDevMode = window.openEditModal = window.deleteObject = window.openInstallModal = function () {};
+
+    window.openDevModal = window.toggleDevMode = window.openEditModal = window.deleteObject = window.openInstallModal = window.openCommandPalette = function () {};
 })();

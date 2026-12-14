@@ -128,25 +128,25 @@ function router() {
   window.scrollTo(0, 0);
 
   if (hash.startsWith("#materials")) {
-    document.getElementById("navMaterials").classList.add("active");
+    document.getElementById("navMaterials")?.classList?.add("active");
     renderMaterialsLabPage(hash.split("/")[1] || "");
     return;
   }
   if (hash === "#compare") {
-    document.getElementById("pageCompare").classList.remove("hidden");
-    document.getElementById("navCompare").classList.add("active");
+    document.getElementById("pageCompare")?.classList?.remove("hidden");
+    document.getElementById("navCompare")?.classList?.add("active");
     populateCompareSelects();
     return;
   }
   if (hash === "#dashboard") {
-    document.getElementById("pageDashboard").classList.remove("hidden");
-    document.getElementById("navDashboard").classList.add("active");
+    document.getElementById("pageDashboard")?.classList?.remove("hidden");
+    document.getElementById("navDashboard")?.classList?.add("active");
     loadDashboard();
     return;
   }
   if (hash === "#history") {
-    document.getElementById("pageHistory").classList.remove("hidden");
-    document.getElementById("navHistory").classList.add("active");
+    document.getElementById("pageHistory")?.classList?.remove("hidden");
+    document.getElementById("navHistory")?.classList?.add("active");
     loadHistory();
     return;
   }
@@ -158,7 +158,7 @@ function router() {
     const obj = ALL_OBJECTS.find(o => o.object_id === id);
     if (!obj) { go("#home"); return; }
 
-    document.getElementById("navHome").classList.add("active");
+    document.getElementById("navHome")?.classList?.add("active");
     if (sub === "components") renderComponentsPage(obj);
     else if (sub === "manufacturing") renderManufacturingPage(obj);
     else if (sub === "alignment") renderAlignmentPage(obj);
@@ -166,8 +166,8 @@ function router() {
     return;
   }
 
-  document.getElementById("pageHome").classList.remove("hidden");
-  document.getElementById("navHome").classList.add("active");
+  document.getElementById("pageHome")?.classList?.remove("hidden");
+  document.getElementById("navHome")?.classList?.add("active");
   renderHomeGrid(CURRENT_FILTERED.length ? CURRENT_FILTERED : ALL_OBJECTS);
 }
 
@@ -788,11 +788,11 @@ document.getElementById("railMech").innerHTML = ICONS.mechanical;
 document.getElementById("railElec").innerHTML = ICONS.electrical;
 document.getElementById("railCircuit").innerHTML = ICONS.circuit;
 
-document.getElementById("searchBtn").addEventListener("click", () => searchMaterials(document.getElementById("searchInput").value));
-document.getElementById("searchInput").addEventListener("keypress", e => { if (e.key === "Enter") searchMaterials(e.target.value); });
+document.getElementById("searchBtn")?.addEventListener("click", () => searchMaterials(document.getElementById("searchInput").value));
+document.getElementById("searchInput")?.addEventListener("keypress", e => { if (e.key === "Enter") searchMaterials(e.target.value); });
 
 const modal = document.getElementById("modal");
-document.getElementById("openModalBtn").onclick = () => {
+if (document.getElementById("openModalBtn")) document.getElementById("openModalBtn").onclick = () => {
   document.getElementById("modalTitle").textContent = "Add New Object";
   document.getElementById("fEditId").value = "";
   document.getElementById("addForm").reset();
@@ -800,7 +800,7 @@ document.getElementById("openModalBtn").onclick = () => {
 };
 document.getElementById("closeModalBtn").onclick = () => modal.classList.add("hidden");
 
-document.getElementById("addForm").addEventListener("submit", async e => {
+document.getElementById("addForm")?.addEventListener("submit", async e => {
   e.preventDefault();
   const editId = document.getElementById("fEditId").value;
   const materials = document.getElementById("fMaterials").value.trim().split("\n").filter(Boolean).map(line => {
