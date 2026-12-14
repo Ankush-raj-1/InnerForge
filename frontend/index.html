@@ -10,9 +10,16 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="InnerForge" />
   <link rel="apple-touch-icon" href="/assets/icon-192.png" />
-  <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/assets/icon-192.png" type="image/png" />
-  <link rel="stylesheet" href="style.css?v=11" />
+  <link rel="stylesheet" href="style.css?v=12" />
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
+}
+if ("caches" in window) {
+  caches.keys().then(ks => ks.forEach(k => caches.delete(k)));
+}
+</script>
 </head>
 <body>
   <aside class="side-rail side-left" aria-hidden="true">
@@ -45,7 +52,6 @@
       <button class="nav-btn offline-hide" onclick="openFeedbackModal()">Feedback</button>
       <button class="nav-btn cmd-trigger" id="cmdOpenBtn" onclick="openCommandPalette()" title="Quick Jump (Ctrl+K)">Jump <kbd>Ctrl+K</kbd></button>
       
-      <button class="nav-btn hidden" id="installAppBtn">Get App</button>
       </div>
   </nav>
 
@@ -322,8 +328,7 @@
     <button onclick="openVisionModal()" class="offline-hide"><span>&#128247;</span><small>Scan</small></button>
     <button onclick="go('#materials')" class="offline-hide"><span>&#9883;</span><small>Lab</small></button>
     <button onclick="openFeedbackModal()" class="offline-hide"><span>&#9993;</span><small>Feedback</small></button>
-    <button onclick="openInstallModal()"><span>&#8681;</span><small>App</small></button>
-  </nav>
+    </nav>
 
   <div id="specPrintRoot"></div>
   <div id="toastContainer" class="toast-container"></div>
@@ -331,12 +336,10 @@
   <script src="icons.js"></script>
   <script src="part_images.js"></script>
   <script src="mfg_visuals.js"></script>
-  <script src="killer_features.js"></script>
-  <script src="offline_guide.js"></script>
-  <script src="cmd_spec.js"></script>
-  <script src="install_app.js?v=11"></script>
-  <script src="vision_feedback.js?v=11"></script>
-  <script src="app.js?v=11"></script>
-  <script src="alignment_pro.js"></script>
+  <script src="killer_features.js?v=12"></script>
+  <script src="cmd_spec.js?v=12"></script>
+  <script src="vision_feedback.js?v=12"></script>
+  <script src="app.js?v=12"></script>
+  <script src="alignment_pro.js?v=12"></script>
 </body>
 </html>

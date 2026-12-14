@@ -13,3 +13,5 @@ ml_vision/training.log
 
 # Local-only developer CLI (never deployed to public web)
 dev_tools.py
+
+report_screenshots_v2/

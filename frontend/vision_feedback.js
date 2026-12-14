@@ -368,44 +368,32 @@ async function submitInlineObjectFeedback(e, objName) {
   }
 }
 
-// === PUBLIC READ-ONLY MODE: DEV UI PERMANENTLY REMOVED FROM WEBSITE ===
+// === PUBLIC READ-ONLY MODE: WEBSITE-ONLY CLEANUP ===
 (function () {
     try {
         localStorage.removeItem("if_dev_key");
         sessionStorage.removeItem("if_dev_key");
         if (document.body) document.body.classList.remove("dev-mode");
     } catch (e) {}
-
-    const scrubDevUI = () => {
+    const scrubUI = () => {
         if (document.body) document.body.classList.remove("dev-mode");
-        document.querySelectorAll("#devModeBtn, #openModalBtn, #devModal, .dev-only, .dev-only-block, [data-dev-btn]").forEach(el => el.remove());
-        // Also strip any stray navbar button whose exact text is "Dev"
-        document.querySelectorAll("header button, nav button").forEach(btn => {
-            if ((btn.textContent || "").trim() === "Dev") btn.remove();
+        document.querySelectorAll(
+            "#devModeBtn, #openModalBtn, #devModal, #getAppBtn, #installAppBtn, #installModal, " +
+            ".dev-only, .dev-only-block, .mobile-bottom-nav, .mob-bottom-nav, .bottom-nav, #mobileBottomNav, [data-dev-btn]"
+        ).forEach(el => el.remove());
+        document.querySelectorAll("header button, nav button, header a, nav a").forEach(btn => {
+            const t = (btn.textContent || "").trim();
+            if (t === "Dev" || t === "Get App" || t === "Install App") btn.remove();
         });
     };
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", scrubDevUI);
-    } else {
-        scrubDevUI();
-    }
-    window.addEventListener("hashchange", () => setTimeout(scrubDevUI, 30));
-    setTimeout(scrubDevUI, 350);
-
-    // Block Ctrl+Shift+D shortcut and stub all web mutation helpers
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", scrubUI);
+    else scrubUI();
+    window.addEventListener("hashchange", () => setTimeout(scrubUI, 30));
+    setTimeout(scrubUI, 350);
     window.addEventListener("keydown", function (e) {
         if (e.ctrlKey && e.shiftKey && (e.key === "D" || e.key === "d")) {
-            e.preventDefault();
-            e.stopImmediatePropagation();
+            e.preventDefault(); e.stopImmediatePropagation();
         }
     }, true);
-
-    window.openDevModal = function () {};
-    window.toggleDevMode = function () {};
-    window.openEditModal = function () {};
-    window.deleteObject = function () {};
+    window.openDevModal = window.toggleDevMode = window.openEditModal = window.deleteObject = window.openInstallModal = function () {};
 })();
-
-(function(){localStorage.removeItem('if_dev_key');window.openDevModal=window.toggleDevMode=window.openEditModal=window.deleteObject=function(){};document.addEventListener('DOMContentLoaded',()=>document.querySelectorAll('#devModeBtn,#openModalBtn,.dev-only').forEach(e=>e.remove()));})();
-
