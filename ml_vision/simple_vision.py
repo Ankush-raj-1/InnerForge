@@ -311,3 +311,88 @@ def save_confirmed_sample(data_url: str, object_name: str):
         except Exception:
             pass
     return {"saved": True, "path": out_p, "object_name": object_name}
+
+# === GEMINI_VISION_PRIMARY_V14 ===
+_orig_identify_onnx_v14 = identify_image
+
+def _identify_with_gemini_vision(data_url: str, top_k: int = 3):
+    """High-accuracy cloud vision using Gemini 2.5 Flash (free API key, 0 MB extra RAM on Render)."""
+    api_key = (os.environ.get("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        return None
+    import urllib.request
+    rows = _load_catalog_rows()
+    catalog_names = [r["object_name"] for r in rows]
+    by_name = {r["object_name"].lower(): r for r in rows}
+
+    raw_b64 = data_url.split(",", 1)[1] if "," in data_url else data_url
+    mime = "image/jpeg"
+    if data_url.startswith("data:image/png"):
+        mime = "image/png"
+    elif data_url.startswith("data:image/webp"):
+        mime = "image/webp"
+
+    prompt = (
+        "You are an engineering object identifier for InnerForge. "
+        "Identify the main hardware object in this image ONLY from this exact 48-object list:\n"
+        + ", ".join(catalog_names)
+        + "\nReturn ONLY strict JSON with keys: "
+        '{"recognized": true/false, "detected_label": "what you actually see", '
+        '"matches": [{"object_name": "exact name from list", "confidence": 0-100}]}. '
+        "Give up to 3 best matches sorted by confidence. If the image is NOT one of the 48 hardware objects "
+        "(e.g. a person, animal, food, text, random room), set recognized=false and confidence < 25."
+    )
+    payload = {
+        "contents": [{
+            "parts": [
+                {"text": prompt},
+                {"inline_data": {"mime_type": mime, "data": raw_b64}}
+            ]
+        }],
+        "generationConfig": {"temperature": 0.1, "responseMimeType": "application/json"}
+    }
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key={api_key}"
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        txt = body["candidates"][0]["content"]["parts"][0]["text"].strip()
+        txt = re.sub(r"^```json\s*|\s*```$", "", txt, flags=re.S).strip()
+        parsed = json.loads(txt)
+        preds = []
+        for m in (parsed.get("matches") or [])[:top_k]:
+            nm = str(m.get("object_name", "")).strip()
+            row = by_name.get(nm.lower())
+            if not row:
+                continue
+            conf = round(max(0.0, min(99.5, float(m.get("confidence", 0)))), 1)
+            preds.append({
+                "object_id": row["object_id"],
+                "object_name": row["object_name"],
+                "category": row["category"],
+                "image_url": row["image_url"],
+                "confidence": conf,
+            })
+        recognized = bool(parsed.get("recognized")) and bool(preds) and preds[0]["confidence"] >= 45.0
+        det = str(parsed.get("detected_label", "object"))
+        msg = "" if recognized else f"Detected '{det}', which is not in InnerForge's 48-object engineering catalog."
+        return {
+            "engine": "Gemini 2.5 Flash Vision AI",
+            "recognized": recognized,
+            "detected_label": det,
+            "message": msg,
+            "predictions": preds,
+        }
+    except Exception:
+        return None
+
+def identify_image(data_url: str, engine: str = "auto", top_k: int = 3):
+    gem = _identify_with_gemini_vision(data_url, top_k=top_k)
+    if gem and gem.get("predictions"):
+        return gem
+    return _orig_identify_onnx_v14(data_url, engine=engine, top_k=top_k)

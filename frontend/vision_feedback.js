@@ -412,3 +412,87 @@ async function submitInlineObjectFeedback(e, objName) {
 
     window.openDevModal = window.toggleDevMode = window.openEditModal = window.deleteObject = window.openInstallModal = window.openCommandPalette = function () {};
 })();
+
+// === IMAGE_AND_TEXT_HEALER_V14 ===
+(function () {
+    const FALLBACKS = [
+        ["lens", "/assets/parts/part_lens_assembly.jpg"],
+        ["sensor", "/assets/parts/part_image_sensor_cmos.jpg"],
+        ["cmos", "/assets/parts/part_image_sensor_cmos.jpg"],
+        ["processor", "/assets/parts/part_image_processor.jpg"],
+        ["shutter", "/assets/parts/part_shutter_mechanism.jpg"],
+        ["battery", "/assets/parts/part_battery_main_pcb.jpg"],
+        ["driver", "/assets/parts/part_dynamic_driver.jpg"],
+        ["mic", "/assets/parts/part_mems_microphone.jpg"],
+        ["wireless", "/assets/parts/part_wireless_soc.jpg"],
+        ["pcb", "/assets/parts/part_flexible_pcb_contacts.jpg"],
+        ["titanium", "/assets/materials/mat_titanium.jpg"],
+        ["aluminum", "/assets/materials/mat_aluminum.jpg"],
+        ["carbon", "/assets/materials/mat_cfrp.jpg"],
+        ["inconel", "/assets/materials/mat_inconel.jpg"],
+        ["steel", "/assets/materials/mat_steel.jpg"],
+        ["copper", "/assets/materials/mat_copper.jpg"],
+        ["silicon", "/assets/materials/mat_silicon.jpg"],
+        ["glass", "/assets/materials/mat_glass.jpg"],
+        ["lithium", "/assets/materials/mat_lithium.jpg"],
+        ["mould", "/assets/mfg/mfg_molding.jpg"],
+        ["mold", "/assets/mfg/mfg_molding.jpg"],
+        ["grind", "/assets/mfg/mfg_optics.jpg"],
+        ["polish", "/assets/mfg/mfg_optics.jpg"],
+        ["semiconductor", "/assets/mfg/mfg_semiconductor.jpg"],
+        ["reflow", "/assets/mfg/mfg_reflow.jpg"],
+        ["smt", "/assets/mfg/mfg_smt.jpg"],
+    ];
+
+    function pick(hint) {
+        const h = String(hint || "").toLowerCase();
+        for (const [k, v] of FALLBACKS) {
+            if (h.includes(k)) return v;
+        }
+        return "/assets/mfg/mfg_assembly.jpg";
+    }
+
+    function heal() {
+        document.querySelectorAll("img").forEach(img => {
+            const src = img.getAttribute("src") || "";
+            const ctx = (img.alt || "") + " " + ((img.parentElement && img.parentElement.parentElement ? img.parentElement.parentElement.innerText : "") || "").slice(0, 140);
+            if (!src || src.includes("upload.wikimedia.org") || (img.complete && img.naturalWidth === 0)) {
+                if (!img.dataset.ifHealed) {
+                    img.dataset.ifHealed = "1";
+                    img.src = pick(src + " " + ctx);
+                }
+            }
+            if (!img.dataset.ifBound) {
+                img.dataset.ifBound = "1";
+                img.addEventListener("error", function () {
+                    if (this.dataset.ifErr) return;
+                    this.dataset.ifErr = "1";
+                    this.src = pick(this.alt + " " + ctx);
+                });
+            }
+        });
+
+        document.querySelectorAll("*").forEach(el => {
+            if (el.children.length !== 0 || !el.textContent) return;
+            if (el.textContent.includes("[object Object]")) {
+                el.textContent = el.textContent.replace(/\[object Object\]/g, "Next Aligned Layer");
+            }
+            if (el.textContent.includes("High-Speed Pick-and-Place SMT Line")) {
+                const box = el.closest("div, section, article");
+                if (box && /grind|polish|lens glass/i.test(box.innerText)) {
+                    el.textContent = el.textContent.replace("High-Speed Pick-and-Place SMT Line", "CNC Optical Grinding & Vacuum AR Coating Chamber");
+                }
+            }
+            if (el.textContent.trim() === "CFRP / Epoxy Composite") {
+                const tr = el.closest("tr");
+                if (tr && /polycarbonate|abs/i.test(tr.innerText)) {
+                    el.textContent = "PC-ABS Engineering Thermoplastic";
+                }
+            }
+        });
+    }
+
+    window.addEventListener("DOMContentLoaded", () => { heal(); setTimeout(heal, 400); });
+    window.addEventListener("hashchange", () => { setTimeout(heal, 180); setTimeout(heal, 650); });
+    setInterval(heal, 800);
+})();

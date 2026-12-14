@@ -153,7 +153,7 @@ function executeCmdItem(idx) {
 /* ---------- 2. PRINTABLE ENGINEERING SPEC SHEET + SCANNABLE QR ---------- */
 function getSpecTargetUrl(objId) {
   const savedBase = (localStorage.getItem("innerforge_live_base") || "").trim();
-  const base = savedBase || window.location.origin;
+  const base = savedBase || 'https://innerforge.onrender.com';
   return `${base.replace(/\/+$/, "")}/#object/${objId}`;
 }
 
@@ -296,7 +296,7 @@ function openSpecSheet(objId) {
   if (!modal || !preview) return;
 
   const savedBase = (localStorage.getItem("innerforge_live_base") || "").trim();
-  if (baseInput) baseInput.value = savedBase || window.location.origin;
+  if (baseInput) baseInput.value = savedBase || 'https://innerforge.onrender.com';
 
   const qrUrl = getSpecTargetUrl(objId);
   preview.innerHTML = buildSpecSheetDocumentHtml(obj, qrUrl);

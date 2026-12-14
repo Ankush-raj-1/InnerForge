@@ -179,6 +179,10 @@ def main():
             ("fig_15_7_3d_cutaway.png",     1366, 950, False, "#object/3/alignment",     "",                                                                                          "Guided Alignment"),
             ("fig_15_8_mating_guide.png",   1366, 950, False, "#object/3/alignment",     "document.querySelector('.mate-panel')?.scrollIntoView({behavior:'instant',block:'center'});", "HOW LAYERS ALIGN"),
             ("fig_15_9_materials_lab.png",  1366, 950, False, "#materials/titanium",     "",                                                                                          "Alloy & Material Performance Lab"),
+            ("fig_15_11_v8_engine.png",     1366, 950, False, "#object/28",    "", "IN SIMPLE TERMS"),
+            ("fig_15_12_fighter_jet.png",   1366, 950, False, "#object/36",   "", "IN SIMPLE TERMS"),
+            ("fig_15_13_smartphone.png",    1366, 950, False, "#object/9", "", "IN SIMPLE TERMS"),
+            ("fig_15_14_stats_dash.png",    1366, 900, False, "#stats",              "", "48"),
             ("fig_15_10_spec_sheet.png",    1366, 950, False, "#object/3",               "if(typeof openSpecSheet==='function') openSpecSheet(3);",                                    "INNERFORGE ENGINEERING DATASHEET"),
         ]
 
@@ -196,7 +200,7 @@ def main():
                 cdp.js(pjs)
                 time.sleep(1.5)
             for _ in range(8):
-                if cdp.js("Array.from(document.images).every(i => i.complete)"):
+                if cdp.js("Array.from(document.images).every(i => i.complete && i.naturalWidth > 0)"):
                     break
                 time.sleep(0.4)
 
