@@ -1,148 +1,293 @@
-import os, re, json, base64, io, sqlite3
+"""
+InnerForge Pretrained ONNX MobileNetV2 Vision Engine (Runs on Laptop & Render 512 MB RAM).
+Combines:
+  1. EXIF-corrected aspect-preserving center crop (224x224)
+  2. ImageNet-1000 semantic label mapping to all 48 InnerForge objects
+  3. 1000-D neural logit embedding cosine similarity against curated catalog photos
+  4. Confidence rejection threshold (< 38%) for non-catalog objects
+"""
+import os, re, io, json, base64, sqlite3
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageOps
 
-ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-DATASET_DIR = os.path.join(ROOT_DIR, "ml_vision", "dataset")
-INDEX_PATH = os.path.join(ROOT_DIR, "ml_vision", "simple_index.json")
+Image.MAX_IMAGE_PIXELS = 12_000_000
+
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DB_PATH = os.path.join(ROOT_DIR, "python_service", "innerforge.db")
+ONNX_PATH = os.path.join(ROOT_DIR, "ml_vision", "mobilenetv2.onnx")
+LABELS_PATH = os.path.join(ROOT_DIR, "ml_vision", "imagenet_classes.txt")
+CACHE_PATH = os.path.join(ROOT_DIR, "ml_vision", "onnx_catalog_cache.npz")
 
-def slugify(text):
-    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")[:60]
+CONFIDENCE_THRESHOLD = 38.0  # Reject random non-catalog images below 38%
 
-def extract_features(img: Image.Image):
-    rgb = img.convert("RGB").resize((128, 128), Image.Resampling.BILINEAR)
-    arr = np.asarray(rgb, dtype=np.float32) / 255.0
-    r_h, _ = np.histogram(arr[:, :, 0], bins=16, range=(0.0, 1.0))
-    g_h, _ = np.histogram(arr[:, :, 1], bins=16, range=(0.0, 1.0))
-    b_h, _ = np.histogram(arr[:, :, 2], bins=16, range=(0.0, 1.0))
-    hsv = np.asarray(rgb.convert("HSV"), dtype=np.float32) / 255.0
-    h_h, _ = np.histogram(hsv[:, :, 0], bins=16, range=(0.0, 1.0))
-    s_h, _ = np.histogram(hsv[:, :, 1], bins=16, range=(0.0, 1.0))
-    v_h, _ = np.histogram(hsv[:, :, 2], bins=16, range=(0.0, 1.0))
-    gray = np.asarray(rgb.convert("L").resize((8, 8), Image.Resampling.BILINEAR), dtype=np.float32).flatten() / 255.0
-    gray = gray - float(np.mean(gray))
-    edges = np.asarray(rgb.convert("L").filter(ImageFilter.FIND_EDGES).resize((4, 4), Image.Resampling.BILINEAR), dtype=np.float32).flatten() / 255.0
-    vec = np.concatenate([
-        r_h / (np.sum(r_h) + 1e-6), g_h / (np.sum(g_h) + 1e-6), b_h / (np.sum(b_h) + 1e-6),
-        h_h / (np.sum(h_h) + 1e-6) * 1.4, s_h / (np.sum(s_h) + 1e-6), v_h / (np.sum(v_h) + 1e-6),
-        gray * 0.9, edges * 1.2
-    ]).astype(np.float32)
-    n = float(np.linalg.norm(vec))
-    return (vec / n if n > 1e-6 else vec).tolist()
+# Rich ImageNet-1000 keyword -> InnerForge canonical object_name mapping
+SEMANTIC_MAP = {
+    "Camera": ["reflex camera", "polaroid camera", "camera", "lens cap", "tripod"],
+    "Computer": ["desktop computer", "monitor", "screen", "crt screen", "hard disc"],
+    "Earbuds": ["earphone", "earbud", "headset"],
+    "Headphone": ["headphone", "headset", "acoustic", "stethoscope"],
+    "Keyboard": ["computer keyboard", "typewriter keyboard", "space bar"],
+    "Laptop": ["laptop", "notebook"],
+    "Mouse": ["mouse", "computer mouse"],
+    "Projector": ["projector", "slide rule", "cinema"],
+    "Smartphone": ["cellular telephone", "cellphone", "ipod", "hand-held computer", "pay-phone", "dial telephone"],
+    "Watch": ["digital watch", "analog clock", "stopwatch", "wall clock", "watch"],
+    "Smart TV": ["television", "monitor", "home theater", "screen"],
+    "Microwave Oven": ["microwave", "toaster", "oven"],
+    "Refrigerator": ["refrigerator", "icebox", "vending machine"],
+    "Split Air Conditioner": ["air conditioner", "space heater", "radiator"],
+    "Wi-Fi Router": ["modem", "router", "radio", "cassette player"],
+    "Power Bank": ["ipod", "modem", "cassette", "hard disc", "lighter"],
+    "Bluetooth Speaker": ["loudspeaker", "speaker", "radio", "tape player", "boombox"],
+    "LED Bulb": ["spotlight", "lampshade", "table lamp", "torch", "light"],
+    "Electric Kettle": ["coffeepot", "teapot", "pitcher", "water jug", "espresso"],
+    "Washing Machine": ["washer", "washing machine", "dishwasher"],
+    "Quadcopter Drone": ["drone", "dragonfly", "airship", "helicopter"],
+    "3D Printer": ["printer", "photocopier", "sewing machine", "oscilloscope"],
+    "Gaming Console": ["joystick", "modem", "cd player", "cassette player", "vcr"],
+    "VR Headset": ["goggles", "ski mask", "gasmask", "sunglasses", "binoculars"],
+    "Solar Panel": ["solar dish", "solar collector", "greenhouse", "window screen"],
+    "Sports Car": ["sports car", "convertible", "coupe", "racer", "car wheel", "grille"],
+    "Formula 1 Race Car": ["racer", "race car", "go-kart", "sports car"],
+    "Electric Car": ["sedan", "cab", "beach wagon", "minivan", "limousine", "sports car"],
+    "Superbike (Motorcycle)": ["moped", "motor scooter", "motorcycle", "crash helmet"],
+    "Diesel Semi-Truck": ["trailer truck", "moving van", "garbage truck", "tow truck", "fire engine", "pickup"],
+    "Car Disc Brake System": ["disk brake", "car wheel", "hubcap", "brake"],
+    "Car Tire": ["car wheel", "tire", "wheel"],
+    "V8 Engine": ["engine", "radiator", "carburetor", "chainsaw", "lawn mower"],
+    "Internal Combustion Engine": ["engine", "lawn mower", "chainsaw", "tractor"],
+    "Turbocharger": ["coil", "fan", "electric fan", "vacuum", "disk brake"],
+    "Jet Engine (Turbofan)": ["electric fan", "turbine", "jet", "warplane", "airliner"],
+    "Fighter Jet": ["warplane", "military plane", "wing", "projectile", "missile"],
+    "Helicopter": ["helicopter", "warplane"],
+    "Commercial Airliner": ["airliner", "wing", "warplane", "airship"],
+    "Main Battle Tank": ["tank", "armored vehicle", "half track", "cannon", "amphibian"],
+    "Military Radar System": ["radio telescope", "radar", "solar dish", "missile"],
+    "Submarine": ["submarine", "aircraft carrier", "container ship", "warship", "speedboat"],
+    "Industrial Robot Arm": ["crane", "forklift", "sewing machine", "robot"],
+    "Wind Turbine": ["windmill", "pinwheel", "beacon"],
+    "Hydraulic Excavator": ["tractor", "harvester", "bulldozer", "crane", "snowplow", "forklift"],
+}
 
-def load_objects_map():
-    conn = sqlite3.connect(DB_PATH)
-    rows = conn.execute("SELECT object_id, object_name, category, image_url FROM OBJECT_KNOWLEDGE").fetchall()
-    conn.close()
-    return {slugify(n): {"object_id": oid, "name": n, "category": c, "image_url": img or ""} for oid, n, c, img in rows}
-
-def build_simple_index():
-    os.makedirs(DATASET_DIR, exist_ok=True)
-    obj_map = load_objects_map()
-    entries = []
-    for slug, meta in obj_map.items():
-        img_rel = meta["image_url"].lstrip("/")
-        if img_rel:
-            p = os.path.join(ROOT_DIR, "frontend", img_rel)
-            if os.path.exists(p):
-                try:
-                    with Image.open(p) as im:
-                        entries.append({"slug": slug, "name": meta["name"], "object_id": meta["object_id"], "vec": extract_features(im)})
-                except Exception:
-                    pass
-        folder = os.path.join(DATASET_DIR, slug)
-        if os.path.isdir(folder):
-            for fn in os.listdir(folder)[:12]:
-                if not fn.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
-                    continue
-                try:
-                    with Image.open(os.path.join(folder, fn)) as im:
-                        entries.append({"slug": slug, "name": meta["name"], "object_id": meta["object_id"], "vec": extract_features(im)})
-                except Exception:
-                    pass
-    with open(INDEX_PATH, "w", encoding="utf-8") as f:
-        json.dump({"count": len(entries), "entries": entries}, f)
-    return len(entries)
+_SESSION = None
+_IMAGENET_LABELS = None
+_CATALOG_CACHE = None
 
 def decode_base64_image(data_url: str) -> Image.Image:
-    if "," in data_url:
-        data_url = data_url.split(",", 1)[1]
-    return Image.open(io.BytesIO(base64.b64decode(data_url))).convert("RGB")
+    raw = data_url.split(",", 1)[1] if "," in data_url else data_url
+    img_bytes = base64.b64decode(raw)
+    img = Image.open(io.BytesIO(img_bytes))
+    img = ImageOps.exif_transpose(img).convert("RGB")
+    return img
 
-def predict_simple(img: Image.Image, top_k=3):
-    if not os.path.exists(INDEX_PATH):
-        build_simple_index()
-    with open(INDEX_PATH, "r", encoding="utf-8") as f:
-        entries = json.load(f).get("entries", [])
-    if not entries:
-        return []
-    q_vec = np.asarray(extract_features(img), dtype=np.float32)
-    best = {}
-    for e in entries:
-        sim = float(np.dot(q_vec, np.asarray(e["vec"], dtype=np.float32)))
-        oid = e["object_id"]
-        if oid not in best or sim > best[oid]["score"]:
-            best[oid] = {"object_id": oid, "name": e["name"], "score": sim}
-    ranked = sorted(best.values(), key=lambda x: x["score"], reverse=True)[:top_k]
-    return [{"object_id": r["object_id"], "name": r["name"], "confidence": max(12, min(98, int(round(((r["score"] + 0.15) / 1.15) * 100))))} for r in ranked]
+def _center_crop_square(img: Image.Image) -> Image.Image:
+    w, h = img.size
+    side = min(w, h)
+    left = (w - side) // 2
+    top = (h - side) // 2
+    return img.crop((left, top, left + side, top + side))
 
-def predict_cnn_if_available(img: Image.Image, top_k=3):
-    model_path = os.path.join(ROOT_DIR, "ml_vision", "innerforge_cnn.pth")
-    cls_path = os.path.join(ROOT_DIR, "ml_vision", "cnn_classes.json")
-    if not (os.path.exists(model_path) and os.path.exists(cls_path)):
-        return None
+def _preprocess_onnx(img: Image.Image) -> np.ndarray:
+    sq = _center_crop_square(img).resize((224, 224), Image.Resampling.BILINEAR)
+    arr = np.asarray(sq, dtype=np.float32) / 255.0
+    mean = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    std = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+    arr = (arr - mean) / std
+    return np.transpose(arr, (2, 0, 1))[None, ...].astype(np.float32)
+
+def _load_onnx():
+    global _SESSION, _IMAGENET_LABELS
+    if _SESSION is not None:
+        return _SESSION, _IMAGENET_LABELS
+    if not os.path.exists(ONNX_PATH):
+        return None, None
     try:
-        import torch
-        from torchvision import models, transforms
-        with open(cls_path, "r", encoding="utf-8") as f:
-            class_map = json.load(f)
-        model = models.mobilenet_v2(weights=None)
-        model.classifier[1] = torch.nn.Linear(model.last_channel, len(class_map))
-        model.load_state_dict(torch.load(model_path, map_location="cpu"))
-        model.eval()
-        tf = transforms.Compose([
-            transforms.Resize((224, 224)), transforms.ToTensor(),
-            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
-        ])
-        with torch.no_grad():
-            probs = torch.softmax(model(tf(img).unsqueeze(0))[0], dim=0)
-            vals, idxs = torch.topk(probs, min(top_k, len(class_map)))
-        return [{"object_id": class_map[i]["object_id"], "name": class_map[i]["name"], "confidence": max(1, min(99, int(round(v * 100))))} for v, i in zip(vals.tolist(), idxs.tolist())]
+        import onnxruntime as ort
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = 2
+        _SESSION = ort.InferenceSession(ONNX_PATH, sess_options=opts, providers=["CPUExecutionProvider"])
+        if os.path.exists(LABELS_PATH):
+            txt = open(LABELS_PATH, "r", encoding="utf-8").read().strip()
+            if txt.startswith("["):
+                _IMAGENET_LABELS = json.loads(txt)
+            else:
+                _IMAGENET_LABELS = [ln.strip() for ln in txt.splitlines() if ln.strip()]
+        else:
+            _IMAGENET_LABELS = []
+        return _SESSION, _IMAGENET_LABELS
     except Exception:
+        return None, None
+
+def _infer_logits(sess, img: Image.Image) -> np.ndarray:
+    inp = sess.get_inputs()[0].name
+    x = _preprocess_onnx(img)
+    out = sess.run(None, {inp: x})[0][0].astype(np.float32)
+    return out
+
+def _softmax(logits: np.ndarray) -> np.ndarray:
+    e = np.exp(logits - np.max(logits))
+    return e / (np.sum(e) + 1e-8)
+
+def _load_catalog_rows():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    rows = conn.execute(
+        "SELECT object_id, object_name, category, image_url FROM OBJECT_KNOWLEDGE ORDER BY object_id ASC"
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+def _resolve_local_image(img_url: str):
+    if not img_url:
         return None
+    clean = img_url.lstrip("/").replace("/", os.sep)
+    for base in (os.path.join(ROOT_DIR, "frontend"), ROOT_DIR):
+        cand = os.path.join(base, clean)
+        if os.path.exists(cand) and cand.lower().endswith((".jpg", ".jpeg", ".png", ".webp")):
+            return cand
+    return None
 
-def identify_image(data_url: str, engine: str = "auto"):
-    img = decode_base64_image(data_url)
-    if True:
-        cnn_hits = predict_cnn_if_available(img, top_k=3)
-        if cnn_hits:
-            return {"engine": "CNN (MobileNetV2)", "predictions": cnn_hits}
-    return {"engine": "Simple Vision Engine", "predictions": predict_simple(img, top_k=3)}
-
-def save_confirmed_sample(data_url: str, object_name: str):
-    folder = os.path.join(DATASET_DIR, slugify(object_name))
-    os.makedirs(folder, exist_ok=True)
-    img = decode_base64_image(data_url)
-    cnt = len([f for f in os.listdir(folder) if f.endswith(".jpg")])
-    out_file = os.path.join(folder, f"dev_{cnt + 1}.jpg")
-    img.resize((384, 384), Image.Resampling.LANCZOS).save(out_file, "JPEG", quality=88)
-    build_simple_index()
-    return out_file
-
-# === INNERFORGE_ONNX_CASCADE ===
-_orig_identify_image_v1 = identify_image
-
-def identify_image(data_url: str, engine: str = "auto"):
+def _get_catalog_embeddings(sess):
+    global _CATALOG_CACHE
+    if _CATALOG_CACHE is not None:
+        return _CATALOG_CACHE
+    rows = _load_catalog_rows()
+    if os.path.exists(CACHE_PATH):
+        try:
+            d = np.load(CACHE_PATH, allow_pickle=True)
+            if len(d["ids"]) == len(rows):
+                _CATALOG_CACHE = (rows, d["vecs"])
+                return _CATALOG_CACHE
+        except Exception:
+            pass
+    vecs = []
+    for r in rows:
+        p = _resolve_local_image(r.get("image_url", ""))
+        if p:
+            try:
+                im = Image.open(p).convert("RGB")
+                lg = _infer_logits(sess, im)
+                lg = lg / (np.linalg.norm(lg) + 1e-8)
+                vecs.append(lg)
+                continue
+            except Exception:
+                pass
+        vecs.append(np.zeros((1000,), dtype=np.float32))
+    mat = np.stack(vecs, axis=0)
     try:
-        res = _orig_identify_image_v1(data_url, engine=engine)
-        if isinstance(res, dict) and "CNN" in str(res.get("engine", "")):
-            return res
-        from ml_vision.onnx_vision import predict_onnx_if_available
-        img = decode_base64_image(data_url)
-        onnx_hits = predict_onnx_if_available(img, top_k=3)
-        if onnx_hits:
-            return {"engine": "CNN (MobileNetV2 ONNX)", "predictions": onnx_hits}
-        return res
+        np.savez_compressed(CACHE_PATH, ids=np.array([r["object_id"] for r in rows]), vecs=mat)
     except Exception:
-        return _orig_identify_image_v1(data_url, engine=engine)
+        pass
+    _CATALOG_CACHE = (rows, mat)
+    return _CATALOG_CACHE
+
+def _fallback_feature(img: Image.Image) -> np.ndarray:
+    sq = _center_crop_square(img).resize((96, 96), Image.Resampling.BILINEAR)
+    arr = np.asarray(sq, dtype=np.float32) / 255.0
+    rgb_h = np.concatenate([np.histogram(arr[:, :, c], bins=16, range=(0, 1))[0] for c in range(3)])
+    hsv = np.asarray(sq.convert("HSV"), dtype=np.float32) / 255.0
+    hsv_h = np.concatenate([np.histogram(hsv[:, :, c], bins=16, range=(0, 1))[0] for c in range(3)])
+    gray = np.asarray(sq.convert("L").resize((8, 8)), dtype=np.float32).flatten() / 255.0
+    gx = np.abs(np.diff(arr.mean(axis=2), axis=1)).mean(axis=0)[:8]
+    gy = np.abs(np.diff(arr.mean(axis=2), axis=0)).mean(axis=1)[:8]
+    vec = np.concatenate([rgb_h, hsv_h, gray, gx, gy]).astype(np.float32)
+    return vec / (np.linalg.norm(vec) + 1e-8)
+
+def _predict_fallback(img: Image.Image, top_k: int = 3):
+    q = _fallback_feature(img)
+    rows = _load_catalog_rows()
+    scored = []
+    for r in rows:
+        p = _resolve_local_image(r.get("image_url", ""))
+        if not p:
+            continue
+        try:
+            ref = _fallback_feature(Image.open(p).convert("RGB"))
+            sim = float(np.dot(q, ref))
+            scored.append((sim, r))
+        except Exception:
+            pass
+    scored.sort(key=lambda x: -x[0])
+    preds = []
+    for sim, r in scored[:top_k]:
+        conf = round(max(0.0, min(99.0, sim * 100.0)), 1)
+        preds.append({
+            "object_id": r["object_id"],
+            "object_name": r["object_name"],
+            "category": r["category"],
+            "image_url": r["image_url"],
+            "confidence": conf,
+        })
+    ok = bool(preds and preds[0]["confidence"] >= CONFIDENCE_THRESHOLD)
+    return {
+        "engine": "Fallback Visual Matcher",
+        "recognized": ok,
+        "message": "" if ok else "Could not confidently match this photo to InnerForge's 48-object catalog. Try a clearer photo or search by name.",
+        "predictions": preds,
+    }
+
+def identify_image(data_url: str, engine: str = "auto", top_k: int = 3):
+    img = decode_base64_image(data_url)
+    sess, labels = _load_onnx()
+    if sess is None:
+        return _predict_fallback(img, top_k=top_k)
+
+    logits = _infer_logits(sess, img)
+    probs = _softmax(logits)
+    q_emb = logits / (np.linalg.norm(logits) + 1e-8)
+
+    # Top-15 ImageNet predictions for semantic label matching
+    top_in_idx = np.argsort(probs)[::-1][:15]
+    top_in = [(labels[i].lower() if i < len(labels) else "", float(probs[i])) for i in top_in_idx]
+
+    rows, mat = _get_catalog_embeddings(sess)
+    emb_sims = mat @ q_emb  # cosine similarity (-1..1)
+
+    scored = []
+    for idx, r in enumerate(rows):
+        name = r["object_name"]
+        # Signal A: Direct semantic match from ImageNet-1000 top classes
+        sem_score = 0.0
+        kws = SEMANTIC_MAP.get(name, []) + [w.lower() for w in re.split(r"[\s()/]+", name) if len(w) > 3]
+        for lbl, pr in top_in:
+            if not lbl:
+                continue
+            for kw in kws:
+                if kw in lbl:
+                    sem_score = max(sem_score, pr)
+                    break
+
+        # Signal B: 1000-D neural embedding similarity against catalog reference photo
+        esim = max(0.0, float(emb_sims[idx]))
+
+        # Calibrated fusion (0..100%)
+        if sem_score >= 0.08:
+            conf = min(98.5, 42.0 + sem_score * 58.0 + esim * 22.0)
+        else:
+            conf = min(92.0, esim * 88.0 + sem_score * 45.0)
+        scored.append((conf, r))
+
+    scored.sort(key=lambda x: -x[0])
+    preds = []
+    for conf, r in scored[:top_k]:
+        preds.append({
+            "object_id": r["object_id"],
+            "object_name": r["object_name"],
+            "category": r["category"],
+            "image_url": r["image_url"],
+            "confidence": round(float(conf), 1),
+        })
+
+    recognized = bool(preds and preds[0]["confidence"] >= CONFIDENCE_THRESHOLD)
+    detected_hint = top_in[0][0] if top_in else "object"
+    msg = "" if recognized else (
+        f"No confident match inside InnerForge's 48-object catalog (detected '{detected_hint}', "
+        f"top match {preds[0]['confidence']}% < {int(CONFIDENCE_THRESHOLD)}%). Try a clearer photo or search by name."
+    )
+    return {
+        "engine": "MobileNetV2 ONNX (Neural Vision)",
+        "recognized": recognized,
+        "detected_label": detected_hint,
+        "message": msg,
+        "predictions": preds,
+    }
