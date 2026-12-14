@@ -508,3 +508,29 @@ async function submitInlineObjectFeedback(e, objName) {
     });
     window.addEventListener("hashchange", () => { setTimeout(healNow, 120); setTimeout(healNow, 500); });
 })();
+
+// === TOUCHPAD_SCROLL_GUARD_V19 ===
+(function () {
+    function unlockPageScroll() {
+        const openModal = document.querySelector(".modal:not(.hidden), #visionModal:not(.hidden), #specModal:not(.hidden), #partModal:not(.hidden)");
+        const visibleOverlay = openModal && getComputedStyle(openModal).display !== "none" && getComputedStyle(openModal).visibility !== "hidden";
+        if (!visibleOverlay) {
+            document.documentElement.style.overflowY = "auto";
+            document.body.style.overflowY = "auto";
+            document.body.style.position = "static";
+            document.body.style.height = "auto";
+        }
+    }
+
+    // Never allow window-level wheel listeners outside the 3D stage to block touchpad scrolling
+    window.addEventListener("wheel", function (e) {
+        const inside3D = e.target && e.target.closest && e.target.closest("#cutawayStage, .cutaway-stage, .stack-3d-viewport, [data-3d-stage]");
+        if (!inside3D) {
+            e.stopPropagation();
+        }
+    }, { capture: true, passive: true });
+
+    window.addEventListener("DOMContentLoaded", unlockPageScroll);
+    window.addEventListener("hashchange", unlockPageScroll);
+    setInterval(unlockPageScroll, 800);
+})();
