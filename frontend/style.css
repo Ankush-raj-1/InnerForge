@@ -697,3 +697,10 @@ html, body { max-width: 100%; overflow-x: hidden; padding-bottom: 0 !important; 
     .search-bar button, .search-row button { flex: 1 1 46% !important; min-width: 0 !important; }
     header nav, .nav-links, .top-nav { flex-wrap: wrap !important; gap: 6px !important; }
 }
+
+
+
+/* POLISH_OPT_V17 */
+img { transition: opacity 0.2s ease-in; background: #111827; }
+a, button { transition: transform 0.12s ease, border-color 0.15s ease, background-color 0.15s ease; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

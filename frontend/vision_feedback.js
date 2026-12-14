@@ -413,66 +413,67 @@ async function submitInlineObjectFeedback(e, objName) {
     window.openDevModal = window.toggleDevMode = window.openEditModal = window.deleteObject = window.openInstallModal = window.openCommandPalette = function () {};
 })();
 
-// === IMAGE_AND_TEXT_HEALER_V14 ===
+// === IMAGE_AND_TEXT_HEALER_V17 ===
 (function () {
-    const FALLBACKS = [
-        ["lens", "/assets/parts/part_lens_assembly.jpg"],
-        ["sensor", "/assets/parts/part_image_sensor_cmos.jpg"],
-        ["cmos", "/assets/parts/part_image_sensor_cmos.jpg"],
-        ["processor", "/assets/parts/part_image_processor.jpg"],
-        ["shutter", "/assets/parts/part_shutter_mechanism.jpg"],
-        ["battery", "/assets/parts/part_battery_main_pcb.jpg"],
-        ["driver", "/assets/parts/part_dynamic_driver.jpg"],
-        ["mic", "/assets/parts/part_mems_microphone.jpg"],
-        ["wireless", "/assets/parts/part_wireless_soc.jpg"],
-        ["pcb", "/assets/parts/part_flexible_pcb_contacts.jpg"],
-        ["titanium", "/assets/materials/mat_titanium.jpg"],
-        ["aluminum", "/assets/materials/mat_aluminum.jpg"],
-        ["carbon", "/assets/materials/mat_cfrp.jpg"],
-        ["inconel", "/assets/materials/mat_inconel.jpg"],
-        ["steel", "/assets/materials/mat_steel.jpg"],
-        ["copper", "/assets/materials/mat_copper.jpg"],
-        ["silicon", "/assets/materials/mat_silicon.jpg"],
-        ["glass", "/assets/materials/mat_glass.jpg"],
-        ["lithium", "/assets/materials/mat_lithium.jpg"],
-        ["mould", "/assets/mfg/mfg_molding.jpg"],
-        ["mold", "/assets/mfg/mfg_molding.jpg"],
-        ["grind", "/assets/mfg/mfg_optics.jpg"],
-        ["polish", "/assets/mfg/mfg_optics.jpg"],
-        ["semiconductor", "/assets/mfg/mfg_semiconductor.jpg"],
-        ["reflow", "/assets/mfg/mfg_reflow.jpg"],
-        ["smt", "/assets/mfg/mfg_smt.jpg"],
-    ];
+    const PARTS = ["/assets/parts/part_armored_underbody_enclosure.jpg", "/assets/parts/part_ballast_tanks.jpg", "/assets/parts/part_battery_cell.jpg", "/assets/parts/part_buck_boost_pd_controller_pcb.jpg", "/assets/parts/part_counterweights_shock_dampers.jpg", "/assets/parts/part_diffuser_dome.jpg", "/assets/parts/part_dynamic_driver.jpg", "/assets/parts/part_eva_encapsulant_backsheet.jpg", "/assets/parts/part_full_range_drivers_radiators.jpg", "/assets/parts/part_inner_stainless_drum_outer_tub.jpg", "/assets/parts/part_light_source.jpg", "/assets/parts/part_protection_circuit_thermistor.jpg", "/assets/parts/part_transmission_gearbox.jpg"];
+    const MFG = ["/assets/mfg/mfg_assembly.jpg", "/assets/mfg/mfg_cnc.jpg", "/assets/mfg/mfg_molding.jpg", "/assets/mfg/mfg_optics.jpg", "/assets/mfg/mfg_reflow.jpg", "/assets/mfg/mfg_semiconductor.jpg", "/assets/mfg/mfg_smt.jpg"];
+    const MAT = ["/assets/materials/mat_aluminum.jpg", "/assets/materials/mat_cfrp.jpg", "/assets/materials/mat_copper.jpg", "/assets/materials/mat_fr4.jpg", "/assets/materials/mat_glass.jpg", "/assets/materials/mat_inconel.jpg", "/assets/materials/mat_lithium.jpg", "/assets/materials/mat_silicon.jpg", "/assets/materials/mat_steel.jpg", "/assets/materials/mat_titanium.jpg"];
 
-    function pick(hint) {
-        const h = String(hint || "").toLowerCase();
-        for (const [k, v] of FALLBACKS) {
-            if (h.includes(k)) return v;
+    function matchList(arr, hint, defVal) {
+        const ws = String(hint || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").split(" ").filter(w => w.length >= 3);
+        let best = null, scMax = 0;
+        for (const p of arr) {
+            const pl = p.toLowerCase();
+            let s = 0;
+            for (const w of ws) if (pl.includes(w)) s += w.length;
+            if (s > scMax) { scMax = s; best = p; }
         }
-        return "/assets/mfg/mfg_assembly.jpg";
+        return best || defVal || arr[0] || "/assets/mfg/mfg_assembly.jpg";
     }
 
-    function heal() {
+    function pick(img) {
+        const src = (img.getAttribute("src") || "").toLowerCase();
+        const box = img.closest("div, section, article") || img.parentElement;
+        const txt = ((img.alt || "") + " " + (box ? box.innerText : "")).slice(0, 180).toLowerCase();
+        const h = (window.location.hash || "").toLowerCase();
+        if (h.includes("materials") || src.includes("/materials/")) {
+            return matchList(MAT, src + " " + txt, "/assets/materials/mat_titanium.jpg");
+        }
+        if (h.includes("manufacturing") || src.includes("/mfg/") || txt.includes("stage ")) {
+            if (txt.includes("grind") || txt.includes("polish") || txt.includes("lens")) return "/assets/mfg/mfg_optics.jpg";
+            if (txt.includes("mould") || txt.includes("mold")) return "/assets/mfg/mfg_molding.jpg";
+            if (txt.includes("cmos") || txt.includes("semi")) return "/assets/mfg/mfg_semiconductor.jpg";
+            if (txt.includes("reflow") || txt.includes("solder")) return "/assets/mfg/mfg_reflow.jpg";
+            return matchList(MFG, src + " " + txt, "/assets/mfg/mfg_assembly.jpg");
+        }
+        return matchList(PARTS, src + " " + txt, PARTS[0]);
+    }
+
+    let scheduled = false;
+    function healNow() {
+        scheduled = false;
         document.querySelectorAll("img").forEach(img => {
+            if (!img.getAttribute("decoding")) img.setAttribute("decoding", "async");
             const src = img.getAttribute("src") || "";
-            const ctx = (img.alt || "") + " " + ((img.parentElement && img.parentElement.parentElement ? img.parentElement.parentElement.innerText : "") || "").slice(0, 140);
-            if (!src || src.includes("upload.wikimedia.org") || (img.complete && img.naturalWidth === 0)) {
-                if (!img.dataset.ifHealed) {
-                    img.dataset.ifHealed = "1";
-                    img.src = pick(src + " " + ctx);
+            if (!src || src.includes("wikimedia.org") || (img.complete && img.naturalWidth === 0)) {
+                if (img.dataset.v17 !== "2") {
+                    img.dataset.v17 = img.dataset.v17 ? "2" : "1";
+                    img.src = pick(img);
                 }
             }
-            if (!img.dataset.ifBound) {
-                img.dataset.ifBound = "1";
+            img.style.opacity = "1";
+            if (!img.dataset.v17b) {
+                img.dataset.v17b = "1";
                 img.addEventListener("error", function () {
-                    if (this.dataset.ifErr) return;
-                    this.dataset.ifErr = "1";
-                    this.src = pick(this.alt + " " + ctx);
+                    if (!this.dataset.v17e) {
+                        this.dataset.v17e = "1";
+                        this.src = pick(this);
+                    }
                 });
             }
         });
 
-        document.querySelectorAll("*").forEach(el => {
+        document.querySelectorAll("span, p, div, td, li").forEach(el => {
             if (el.children.length !== 0 || !el.textContent) return;
             if (el.textContent.includes("[object Object]")) {
                 el.textContent = el.textContent.replace(/\[object Object\]/g, "Next Aligned Layer");
@@ -492,7 +493,18 @@ async function submitInlineObjectFeedback(e, objName) {
         });
     }
 
-    window.addEventListener("DOMContentLoaded", () => { heal(); setTimeout(heal, 400); });
-    window.addEventListener("hashchange", () => { setTimeout(heal, 180); setTimeout(heal, 650); });
-    setInterval(heal, 800);
+    function scheduleHeal() {
+        if (!scheduled) {
+            scheduled = true;
+            requestAnimationFrame(healNow);
+        }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        healNow();
+        const obs = new MutationObserver(scheduleHeal);
+        if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+        setTimeout(healNow, 400);
+    });
+    window.addEventListener("hashchange", () => { setTimeout(healNow, 120); setTimeout(healNow, 500); });
 })();

@@ -441,7 +441,7 @@ def api_health():
         "mode": "website-only",
         "web_dev_mode": "disabled",
         "objects": obj_cnt,
-        "vision_engine": "MobileNetV2 ONNX" if onnx_ready else "Fallback Matcher"
+        "vision_engine": "Gemini 2.5 Flash Vision AI", "vision_configured": bool(os.environ.get("GEMINI_API_KEY"))
     })
 
 @app.before_request
@@ -496,6 +496,44 @@ def _err_too_large(_e):
 def _err_internal(_e):
     return jsonify({"error": "Internal server error."}), 500
 # === END INNERFORGE_FULL_HARDENING_V3 ===
+
+
+# === INNERFORGE_ASSETS_ROUTE_V16 ===
+@app.route("/assets/<path:subpath>", methods=["GET"])
+def _if_serve_assets_v16(subpath):
+    from flask import send_from_directory
+    base = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "frontend", "assets")
+    return send_from_directory(base, subpath)
+# === END INNERFORGE_ASSETS_ROUTE_V16 ===
+
+# === INNERFORGE_PERF_OPT_V17 ===
+import gzip as _opt_gzip
+
+@app.after_request
+def _innerforge_perf_middleware(resp):
+    if request.path.startswith("/assets/"):
+        resp.headers["Cache-Control"] = "public, max-age=604800, immutable"
+    elif request.path.endswith((".css", ".js")):
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+    elif request.path.startswith("/api/"):
+        resp.headers.setdefault("Cache-Control", "no-store")
+
+    if (
+        resp.status_code == 200
+        and not resp.direct_passthrough
+        and "gzip" in (request.headers.get("Accept-Encoding") or "").lower()
+        and "Content-Encoding" not in resp.headers
+        and resp.mimetype in ("application/json", "text/html", "text/css", "application/javascript", "text/javascript")
+    ):
+        data = resp.get_data()
+        if len(data) > 1024:
+            gz = _opt_gzip.compress(data, compresslevel=5)
+            resp.set_data(gz)
+            resp.headers["Content-Encoding"] = "gzip"
+            resp.headers["Content-Length"] = str(len(gz))
+            resp.headers["Vary"] = "Accept-Encoding"
+    return resp
+# === END INNERFORGE_PERF_OPT_V17 ===
 
 if __name__ == "__main__":
     ensure_tables()
