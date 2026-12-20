@@ -536,28 +536,37 @@ def _innerforge_perf_middleware(resp):
 # === END INNERFORGE_PERF_OPT_V17 ===
 
 
+# === FREE_FOR_DEV_ROUTES_START ===
+def _ffd_connect():
+    db_file = os.path.abspath(os.path.join(os.path.dirname(__file__), "innerforge.db"))
+    cn = sqlite3.connect(db_file)
+    cn.row_factory = sqlite3.Row
+    cn.execute("""
+        CREATE TABLE IF NOT EXISTS FREE_FOR_DEV_TOOLS (
+            tool_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            category TEXT NOT NULL,
+            name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            description TEXT NOT NULL,
+            UNIQUE(category, name, url)
+        )
+    """)
+    return cn
+
 @app.route("/api/free-tools/categories")
 def api_free_tools_categories():
-    conn = get_db()
+    cn = None
     try:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS FREE_FOR_DEV_TOOLS (
-                tool_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                category TEXT NOT NULL,
-                name TEXT NOT NULL,
-                url TEXT NOT NULL,
-                description TEXT NOT NULL,
-                UNIQUE(category, name, url)
-            )
-        """)
-        rows = conn.execute(
+        cn = _ffd_connect()
+        rows = cn.execute(
             "SELECT category, COUNT(*) AS cnt FROM FREE_FOR_DEV_TOOLS GROUP BY category ORDER BY cnt DESC, category ASC"
         ).fetchall()
-        return jsonify({"categories": [dict(r) for r in rows]})
+        return jsonify({"categories": [dict(r) for r in rows]}), 200
     except Exception as e:
-        return jsonify({"categories": [], "warning": str(e)}), 200
+        return jsonify({"categories": [], "error": str(e)}), 200
     finally:
-        conn.close()
+        if cn:
+            cn.close()
 
 @app.route("/api/free-tools")
 def api_free_tools():
@@ -567,18 +576,9 @@ def api_free_tools():
         limit = min(max(int(request.args.get("limit", 100)), 1), 500)
     except ValueError:
         limit = 100
-    conn = get_db()
+    cn = None
     try:
-        conn.execute("""
-            CREATE TABLE IF NOT EXISTS FREE_FOR_DEV_TOOLS (
-                tool_id INTEGER PRIMARY KEY AUTOINCREMENT,
-                category TEXT NOT NULL,
-                name TEXT NOT NULL,
-                url TEXT NOT NULL,
-                description TEXT NOT NULL,
-                UNIQUE(category, name, url)
-            )
-        """)
+        cn = _ffd_connect()
         sql = "SELECT tool_id, category, name, url, description FROM FREE_FOR_DEV_TOOLS WHERE 1=1"
         params = []
         if cat and cat.lower() != "all":
@@ -590,12 +590,15 @@ def api_free_tools():
             params.extend([like, like, like])
         sql += " ORDER BY category ASC, name ASC LIMIT ?"
         params.append(limit)
-        rows = conn.execute(sql, params).fetchall()
-        return jsonify({"count": len(rows), "tools": [dict(r) for r in rows]})
+        rows = cn.execute(sql, params).fetchall()
+        return jsonify({"count": len(rows), "tools": [dict(r) for r in rows]}), 200
     except Exception as e:
-        return jsonify({"count": 0, "tools": [], "warning": str(e)}), 200
+        return jsonify({"count": 0, "tools": [], "error": str(e)}), 200
     finally:
-        conn.close()
+        if cn:
+            cn.close()
+# === FREE_FOR_DEV_ROUTES_END ===
+
 if __name__ == "__main__":
     ensure_tables()
     app.run(host="127.0.0.1", port=5000)
