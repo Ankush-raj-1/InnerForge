@@ -858,3 +858,19 @@ if ("serviceWorker" in navigator) {
 window.addEventListener("hashchange", router);
 initSwipeGestures(); if (typeof initOfflineListeners === "function") initOfflineListeners();
 loadAllMeta().then(() => router());
+
+async function renderFreeTools() {
+  const main = document.getElementById("app") || document.querySelector("main");
+  if (!main) return;
+  main.innerHTML = "<section style=\"padding:24px\"><h2>Free Developer Tiers (free-for-dev)</h2><div id=\"ffd-list\">Loading...</div></section>";
+  const res = await fetch("/api/free-tools?limit=120");
+  const data = await res.json();
+  const box = document.getElementById("ffd-list");
+  box.innerHTML = (data.tools || []).map(t =>
+    `<div style=\"border:1px solid #334155;padding:12px;margin:8px 0;border-radius:8px\">
+      <strong>${t.name}</strong> <span>(${t.category})</span><br/>
+      <small>${t.description}</small><br/>
+      <a href=\"${t.url}\" target=\"_blank\" rel=\"noopener noreferrer\">${t.url}</a>
+    </div>`
+  ).join("") || "<p>No tools found.</p>";
+}

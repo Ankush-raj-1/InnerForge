@@ -535,6 +535,37 @@ def _innerforge_perf_middleware(resp):
     return resp
 # === END INNERFORGE_PERF_OPT_V17 ===
 
+
+@app.route("/api/free-tools/categories")
+def api_free_tools_categories():
+    conn = get_db()
+    rows = conn.execute(
+        "SELECT category, COUNT(*) AS cnt FROM FREE_FOR_DEV_TOOLS GROUP BY category ORDER BY cnt DESC, category ASC"
+    ).fetchall()
+    conn.close()
+    return jsonify({"categories": [dict(r) for r in rows]})
+
+@app.route("/api/free-tools")
+def api_free_tools():
+    q = (request.args.get("q") or "").strip().lower()
+    cat = (request.args.get("category") or "").strip()
+    limit = min(max(int(request.args.get("limit", 100)), 1), 500)
+    conn = get_db()
+    sql = "SELECT tool_id, category, name, url, description FROM FREE_FOR_DEV_TOOLS WHERE 1=1"
+    params = []
+    if cat and cat.lower() != "all":
+        sql += " AND LOWER(category) = LOWER(?)"
+        params.append(cat)
+    if q:
+        sql += " AND (LOWER(name) LIKE ? OR LOWER(description) LIKE ? OR LOWER(category) LIKE ?)"
+        like = f"%{q}%"
+        params.extend([like, like, like])
+    sql += " ORDER BY category ASC, name ASC LIMIT ?"
+    params.append(limit)
+    rows = conn.execute(sql, params).fetchall()
+    conn.close()
+    return jsonify({"count": len(rows), "tools": [dict(r) for r in rows]})
+
 if __name__ == "__main__":
     ensure_tables()
     app.run(host="127.0.0.1", port=5000)
