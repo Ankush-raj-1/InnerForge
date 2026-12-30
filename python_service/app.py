@@ -467,6 +467,7 @@ def _innerforge_security_gate():
 
 @app.after_request
 def _innerforge_post_security(resp):
+    resp.headers.setdefault("Content-Security-Policy", "default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'")
     if request.path == "/api/feedback" and request.method == "GET" and resp.status_code == 200 and resp.is_json:
         try:
             body = _sec_json.loads(resp.get_data(as_text=True))
@@ -563,14 +564,14 @@ def api_free_tools_categories():
         ).fetchall()
         return jsonify({"categories": [dict(r) for r in rows]}), 200
     except Exception as e:
-        return jsonify({"categories": [], "error": str(e)}), 200
+        return jsonify({"categories": [], "error": "Catalog temporarily unavailable."}), 503
     finally:
         if cn:
             cn.close()
 
 @app.route("/api/free-tools")
 def api_free_tools():
-    q = (request.args.get("q") or "").strip().lower()
+    q = (request.args.get("q") or "").strip().lower()[:100]
     cat = (request.args.get("category") or "").strip()
     try:
         limit = min(max(int(request.args.get("limit", 100)), 1), 500)
@@ -593,7 +594,7 @@ def api_free_tools():
         rows = cn.execute(sql, params).fetchall()
         return jsonify({"count": len(rows), "tools": [dict(r) for r in rows]}), 200
     except Exception as e:
-        return jsonify({"count": 0, "tools": [], "error": str(e)}), 200
+        return jsonify({"count": 0, "tools": [], "error": "Catalog temporarily unavailable."}), 503
     finally:
         if cn:
             cn.close()

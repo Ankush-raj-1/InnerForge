@@ -1,3 +1,4 @@
+function escFfd(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 let ALL_OBJECTS = [];
 let ACTIVE_CATEGORY = "All";
 let CURRENT_FILTERED = [];
@@ -868,9 +869,9 @@ async function renderFreeTools() {
   const box = document.getElementById("ffd-list");
   box.innerHTML = (data.tools || []).map(t =>
     `<div style=\"border:1px solid #334155;padding:12px;margin:8px 0;border-radius:8px\">
-      <strong>${t.name}</strong> <span>(${t.category})</span><br/>
-      <small>${t.description}</small><br/>
-      <a href=\"${t.url}\" target=\"_blank\" rel=\"noopener noreferrer\">${t.url}</a>
+      <strong>${escFfd(t.name)}</strong> <span>(${escFfd(t.category)})</span><br/>
+      <small>${escFfd(t.description)}</small><br/>
+      <a href=\"${/^https?:\/\//i.test(t.url||'')?escFfd(t.url):'#'}\" target=\"_blank\" rel=\"noopener noreferrer\">${t.url}</a>
     </div>`
   ).join("") || "<p>No tools found.</p>";
 }
